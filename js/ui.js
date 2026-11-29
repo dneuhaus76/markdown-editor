@@ -119,7 +119,7 @@
     // ---------- Column count config ----------
     const colsSelect = document.getElementById('cols-select');
     function setCols(n) {
-      n = Math.min(7, Math.max(3, parseInt(n, 10) || 5));
+      n = Math.min(7, Math.max(3, parseInt(n, 10) || 3));
       toolbarPanel.style.setProperty('--cols', String(n));
       try { localStorage.setItem(MDConfig.COLS_KEY, String(n)); } catch (e) { /* non-fatal */ }
     }
@@ -130,9 +130,9 @@
         colsSelect.value = String(saved);
         setCols(saved);
       } else {
-        setCols(5);
+        setCols(3);
       }
-    } catch (e) { setCols(5); }
+    } catch (e) { setCols(3); }
 
     btnBurger.addEventListener('click', () => {
       const open = toolbarPanel.hidden;
@@ -251,7 +251,7 @@
       if (next === 'preview') ctx.render();
     }
     if (mobileQuery.matches) {
-      document.body.dataset.view = 'editor';
+      document.body.dataset.view = 'preview';
       document.querySelectorAll('.pane-label').forEach((el) => {
         el.addEventListener('click', () => {
           setView(el.dataset.label === 'editor' ? 'preview' : 'editor');

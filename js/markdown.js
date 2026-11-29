@@ -29,6 +29,9 @@ function inline(text) {
   // Whitelisted inline HTML (restored after escaping; code spans are already protected).
   out = out.replace(/&lt;u&gt;/g, '<u>').replace(/&lt;\/u&gt;/g, '</u>');
   out = out.replace(/&lt;br\s*\/\s*&gt;|&lt;br&gt;/g, '<br>');
+  // Color spans: <span style="color:#hex">…</span> (display only, no other styles)
+  out = out.replace(/&lt;span\s+style=&quot;color:\s*(#[0-9a-fA-F]{3,8}|[a-zA-Z]+)&quot;\s*&gt;([\s\S]*?)&lt;\/span&gt;/g,
+    '<span style="color:$1">$2</span>');
   out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) => '<img src="' + sanitizeUrl(url) + '" alt="' + alt + '">');
   out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text, url) => '<a href="' + sanitizeUrl(url) + '" target="_blank" rel="noopener">' + text + '</a>');
   // Bold-italic first (***…*** / ___…___), then bold (**…** / __…), then italic.
@@ -130,6 +133,14 @@ function parse(md) {
       continue;
     }
 
+    // Background-color block: <div style="background-color:#hex">…</div> (single line)
+    const bgMatch = line.match(/^\s*<div\s+style="background-color:\s*(#[0-9a-fA-F]{3,8}|[a-zA-Z]+)"\s*>\s*(.*?)\s*<\/div>\s*$/);
+    if (bgMatch) {
+      out.push('<div class="bg-block" style="background-color:' + bgMatch[1] + '">' + inline(bgMatch[2]) + '</div>');
+      i++;
+      continue;
+    }
+
     // Blockquote (recursive)
     if (/^>\s?/.test(line)) {
       const buf = [];
@@ -180,7 +191,7 @@ function parse(md) {
     const buf = [line];
     i++;
     while (i < lines.length && lines[i].trim() !== '' &&
-           !/^(#{1,6}\s|```|>\s?|\s*[-*+]\s|\s*\d+\.\s|\s*(---+|\*\*\*+)\s*$|<div\s+class="page-break")/.test(lines[i])) {
+           !/^(#{1,6}\s|```|>\s?|\s*[-*+]\s|\s*\d+\.\s|\s*(---+|\*\*\*+)\s*$|<div\s+class="page-break"|<div\s+style="background-color:)/.test(lines[i])) {
       buf.push(lines[i++]);
     }
     out.push('<p>' + inline(buf.join(' ')) + '</p>');

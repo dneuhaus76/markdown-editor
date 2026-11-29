@@ -1,4 +1,6 @@
-<!-- Markdown-Editor – GPL-3.0 (see LICENSE) -->
+<!-- Markdown-Editor - [GPL-3.0](LICENSE) (copyleft) – derivatives must stay open source.
+Copyright (C) 2026 Daniel Neuhaus
+-->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -17,12 +19,13 @@
     <span class="sep"></span>
     <button data-action="bold" title="Bold (Ctrl+B)"><b>B</b></button>
     <button data-action="italic" title="Italic (Ctrl+I)"><i>I</i></button>
-    <button data-action="underline" title="Underline"><u>U</u></button>
+    <button id="btn-paper" title="Page size: normal" data-mode="normal">&#128196;</button>
     <span class="spacer"></span>
     <button id="btn-help" title="Help / About">?</button>
     <input type="file" id="file-input" accept=".md,.markdown,text/markdown" hidden>
   <div class="toolbar-panel" id="toolbar-panel" hidden>
     <button data-action="highlight" title="Highlight (==text==)" style="font-size:12px;">HL</button>
+    <button data-action="underline" title="Underline"><u>U</u></button>
     <button data-action="strike" title="Strikethrough"><s>S</s></button>
     <button data-action="quote" title="Quote">&#10077;</button>
     <button data-action="h1" title="Heading 1">H1</button>
@@ -44,13 +47,12 @@
     <button data-action="hr" title="Horizontal rule (---)" style="font-size:12px;">&#8212;</button>
     <button data-action="br" title="Line break (br)" style="font-size:12px;">br</button>
     <button data-action="pagebreak" title="Page break (new page when printing)" style="font-size:12px;">PB</button>
-    <button id="btn-a4" title="A4 page view (show page end)">A4</button>
     <label class="cols-config">
       <span>cols:</span>
       <select id="cols-select">
-        <option value="3">3</option>
+        <option value="3" selected>3</option>
         <option value="4">4</option>
-        <option value="5" selected>5</option>
+        <option value="5">5</option>
         <option value="6">6</option>
         <option value="7">7</option>
       </select>
@@ -79,14 +81,15 @@
       <h2>Markdown-Editor</h2>
       <p>by Daniel Neuhaus and QWEN3.8<br>
       Local-first: your text stays in the browser only (localStorage).<br>
-      Tip: double-click the middle line = 50/50. Mobile: swipe horizontally = switch view.</p>
+      Tip: double-click the middle line = 50/50. Mobile: swipe horizontally = switch view.<br>
+      Paper button (🖨) cycles: normal → A4 → Letter.</p>
       <h3>Shortcuts</h3>
       <table>
         <tr><td>Ctrl/Cmd+B</td><td>Bold</td></tr>
         <tr><td>Ctrl/Cmd+I</td><td>Italic</td></tr>
         <tr><td>Ctrl/Cmd+K</td><td>Link</td></tr>
         <tr><td>Ctrl/Cmd+Z</td><td>Undo</td></tr>
-        <tr><td>Ctrl/Cmd+P</td><td>Print (automatic A4 preview)</td></tr>
+        <tr><td>Ctrl/Cmd+P</td><td>Print (automatic paper view)</td></tr>
         <tr><td>Mobile: swipe horizontally</td><td>Toggle editor / preview</td></tr>
       </table>
       <h3>Syntax</h3>
@@ -102,6 +105,8 @@
         <tr><td><code>| a | b |</code> + <code>|---|---|</code></td><td>Table</td></tr>
         <tr><td><code>==highlighted==</code>, <code>H~2~O</code>, <code>X^2^</code></td><td>Highlight / subscript / superscript</td></tr>
         <tr><td><code>- [ ] task</code> / <code>- [x] done</code></td><td>Task list (checkbox clickable in preview)</td></tr>
+        <tr><td><code>&lt;span style="color:#b30000"&gt;text&lt;/span&gt;</code></td><td>Colored text (display only)</td></tr>
+        <tr><td><code>&lt;div style="background-color:#ff9900"&gt;text&lt;/div&gt;</code></td><td>Background highlight block</td></tr>
         <tr><td><code>### Title {#id}</code></td><td>Heading with anchor ID</td></tr>
       </table>
       <br>

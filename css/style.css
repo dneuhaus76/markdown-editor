@@ -152,26 +152,35 @@ body {
 #editor::-webkit-scrollbar { display: none; } /* Chromium/Safari */
 .preview-content { flex: 1; overflow-y: auto; padding: 12px 20px; }
 
-/* ---------- A4 page view (v1.3) ---------- */
+/* ---------- Paper page view (A4 / Letter) ---------- */
 .preview-content.a4-page { background: var(--bg-alt); padding: 20px 12px; }
-.a4-sheet {
+.paper-sheet {
   width: 210mm;
   max-width: 100%;
-  min-height: 297mm; /* shows the page end */
+  min-height: 297mm; /* A4 default */
   margin: 0 auto;
-  background: #fff;
-  color: #1c1c1e;
+  background: var(--bg);
+  color: var(--fg);
   border: 1px solid var(--border);
   border-radius: 2px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
   padding: 20mm 15mm;
 }
-.a4-sheet pre, .a4-sheet code { background: #f0f0f3; }
+.preview-content.paper-letter .paper-sheet {
+  width: 216mm;
+  min-height: 279mm; /* US Letter */
+}
+.paper-sheet pre, .paper-sheet code { background: var(--code-bg); }
+.bg-block {
+  padding: 4px 8px;
+  border-radius: 3px;
+  margin: 4px 0;
+}
 .a4-measure { position: absolute; left: -10000px; top: 0; }
 .preview-content { position: relative; }
-.preview-content .page-break { page-break-after: always; } /* forced page break (print + A4) */
+.preview-content .page-break { page-break-after: always; } /* forced page break (print + paper) */
 
-/* ---------- Print / PDF export (A4) ---------- */
+/* ---------- Print / PDF export ---------- */
 @media print {
   @page { size: A4; margin: 20mm 15mm; }
   body { display: block; }
@@ -179,12 +188,12 @@ body {
   .panes { display: block; }
   .preview-content { overflow: visible; padding: 0; background: none; }
   body { overflow: visible; }
-  .a4-sheet {
+  .paper-sheet {
     width: auto; min-height: 0; margin: 0; padding: 0;
     border: none; border-radius: 0; box-shadow: none;
     page-break-after: always;
   }
-  .a4-sheet:last-child { page-break-after: auto; }
+  .paper-sheet:last-child { page-break-after: auto; }
 }
 
 /* ---------- Search & Replace bar ---------- */
