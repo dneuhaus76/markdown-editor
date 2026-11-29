@@ -67,9 +67,121 @@ jobs:
               -d @- \
               "https://hub.docker.com/v2/repositories/dneuhaus76/markdown-editor/"
 
+  # Android APK Build (x86_64 runner – no QEMU needed)
+  android:
+    needs: [build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Read version
+        id: ver
+        run: echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK
+        id: sdk
+        run: |
+          export ANDROID_HOME="$RUNNER_WORKSPACE/android-sdk"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          wget -q "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -O /tmp/tools.zip
+          unzip -q /tmp/tools.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            --sdk_root="$ANDROID_HOME" \
+            "platforms;android-34" "build-tools;35.0.0" > /dev/null
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
+
+      - name: Download aapt2 (x86_64 native)
+        run: |
+          mkdir -p /tmp/aapt2
+          wget -q "https://dl.google.com/android/maven2/com/android/tools/build/aapt2/8.5.0-11315950/aapt2-8.5.0-11315950-linux.jar" -O /tmp/aapt2/aapt2.jar
+          (cd /tmp/aapt2 && jar xf aapt2.jar aapt2 && chmod +x aapt2)
+
+      - name: Build APK
+        env:
+          AAPT2_BIN: /tmp/aapt2/aapt2
+          ANDROID_HOME: ${{ steps.sdk.outputs.ANDROID_HOME }}
+        run: |
+          export BT="$ANDROID_HOME/build-tools/35.0.0"
+          export PLATFORM="$ANDROID_HOME/platforms/android-34"
+          export SRC="build-android/app/src/main"
+          export ASSETS="$SRC/assets"
+          VERSION="${{ steps.ver.outputs.version }}"
+
+          # Sync web assets from SSOT
+          rm -rf "$ASSETS/css" "$ASSETS/js" "$ASSETS/index.html"
+          cp index.html "$ASSETS/index.html"
+          cp -r css "$ASSETS/css"
+          cp -r js "$ASSETS/js"
+          sed -i 's|<link rel="stylesheet" href="css/style.css">|<link rel="stylesheet" href="css/style.css">\n  <script src="android-bridge.js"></script>|' "$ASSETS/index.html"
+
+          # Build
+          rm -rf /tmp/apk-build
+          mkdir -p /tmp/apk-build/gen /tmp/apk-build/classes /tmp/apk-build/dex
+
+          echo "[1/7] aapt2 compile"
+          $AAPT2_BIN compile --dir "$SRC/res/" -o /tmp/apk-build/flat.zip
+
+          echo "[2/7] aapt2 link"
+          $AAPT2_BIN link \
+            -o /tmp/apk-build/base.apk \
+            -I "$PLATFORM/android.jar" \
+            --manifest "$SRC/AndroidManifest.xml" \
+            --java /tmp/apk-build/gen \
+            --min-sdk-version 26 --target-sdk-version 34 \
+            --version-code "$(echo "$VERSION" | tr -d '.' | sed 's/^0//')" \
+            --version-name "$VERSION" \
+            /tmp/apk-build/flat.zip
+
+          echo "[3/7] javac"
+          javac --release 11 -classpath "$PLATFORM/android.jar" \
+            -d /tmp/apk-build/classes \
+            "$SRC/java/com/neuhaus/markdowneditor/MainActivity.java" \
+            /tmp/apk-build/gen/com/neuhaus/markdowneditor/R.java
+
+          echo "[4/7] d8"
+          $BT/d8 --lib "$PLATFORM/android.jar" --min-api 26 \
+            --output /tmp/apk-build/dex/ \
+            $(find /tmp/apk-build/classes -name "*.class")
+
+          echo "[5/7] assemble"
+          cp /tmp/apk-build/base.apk /tmp/apk-build/unsigned.apk
+          zip -j /tmp/apk-build/unsigned.apk /tmp/apk-build/dex/classes.dex > /dev/null
+          (cd "$SRC" && zip -r /tmp/apk-build/unsigned.apk assets/) > /dev/null
+
+          echo "[6/7] sign"
+          keytool -genkeypair -keystore /tmp/apk-build/debug.keystore \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US" > /dev/null 2>&1
+          $BT/apksigner sign \
+            --ks /tmp/apk-build/debug.keystore \
+            --ks-pass pass:android --key-pass pass:android \
+            --out "build-android/MarkdownEditor-v${VERSION}.apk" \
+            /tmp/apk-build/unsigned.apk
+
+          echo "[7/7] verify"
+          $BT/apksigner verify "build-android/MarkdownEditor-v${VERSION}.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: markdown-editor-android
+          path: build-android/MarkdownEditor-v*.apk
+          retention-days: 30
+
   # Der dedizierte Benachrichtigungs-Job
   notify:
-    needs: [build]
+    needs: [build, android]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -78,27 +190,23 @@ jobs:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
           RESULT: ${{ needs.build.result }}
+          ANDROID_RESULT: ${{ needs.android.result }}
         run: |
           case "${RESULT}" in
-            success)
-              ICON="✅"
-              TEXT="SUCCESS"
-              ;;
-            failure)
-              ICON="❌"
-              TEXT="FAILED"
-              ;;
-            cancelled)
-              ICON="⚠️"
-              TEXT="CANCELLED"
-              ;;
-            *)
-              ICON="⚪"
-              TEXT="UNKNOWN"
-              ;;
+            success) ICON_D="✅"; TEXT_D="SUCCESS" ;;
+            failure) ICON_D="❌"; TEXT_D="FAILED" ;;
+            cancelled) ICON_D="⚠️"; TEXT_D="CANCELLED" ;;
+            *) ICON_D="⚪"; TEXT_D="UNKNOWN" ;;
+          esac
+          case "${ANDROID_RESULT}" in
+            success) ICON_A="✅"; TEXT_A="SUCCESS" ;;
+            failure) ICON_A="❌"; TEXT_A="FAILED" ;;
+            skipped) ICON_A="⏭️"; TEXT_A="SKIPPED" ;;
+            *) ICON_A="⚪"; TEXT_A="UNKNOWN" ;;
           esac
 
-          MESSAGE=$(printf '%s *Build Result:* %s\n*Workflow: markdown-editor*\n*User:* %s' "${ICON}" "${TEXT}" "${{ github.actor }}")
+          MESSAGE=$(printf '%s *Docker:* %s\n%s *Android APK:* %s\n*Workflow: markdown-editor*\n*User:* %s' \
+            "${ICON_D}" "${TEXT_D}" "${ICON_A}" "${TEXT_A}" "${{ github.actor }}")
 
           curl -s -f --retry 3 --retry-delay 2 --retry-all-errors -X POST "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${TG_CHAT_ID}" \
