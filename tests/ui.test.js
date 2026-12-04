@@ -33,6 +33,8 @@ global.document = {
   getElementById: () => ({
     addEventListener: () => {}, setAttribute: () => {}, classList: { toggle: () => {}, remove: () => {} },
     hidden: false, focus: () => {}, contains: () => false,
+    // setProperty is needed because ui.js writes CSS custom properties via style.setProperty
+    style: { setProperty: () => {} },
   }),
   querySelector: () => ({
     addEventListener: () => {}, style: { setProperty: () => {} },

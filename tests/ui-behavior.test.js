@@ -7,7 +7,8 @@ const path = require('node:path');
 
 function makeEl(tag) {
   const el = {
-    tagName: tag, className: '', innerHTML: '', style: {},
+    // setProperty is needed because ui.js writes CSS custom properties via style.setProperty
+    tagName: tag, className: '', innerHTML: '', style: { setProperty() {} },
     value: '', textContent: '', hidden: false, title: '',
     dataset: {},
     _listeners: {},
@@ -106,14 +107,14 @@ test('ui: updateCount with empty string shows 0 words 0 chars', () => {
   const { ctx, editor, statusBar } = setup();
   editor.value = '';
   ctx.updateCount();
-  assert.strictEqual(statusBar.textContent, '0 Wörter · 0 Zeichen');
+  assert.strictEqual(statusBar.textContent, '0 Words · 0 Characters');
 });
 
 test('ui: updateCount counts words and chars correctly', () => {
   const { ctx, editor, statusBar } = setup();
   editor.value = 'hello world foo';
   ctx.updateCount();
-  assert.strictEqual(statusBar.textContent, '3 Wörter · 15 Zeichen');
+  assert.strictEqual(statusBar.textContent, '3 Words · 15 Characters');
 });
 
 test('ui: updateCount with whitespace only shows 0 words', () => {
@@ -121,14 +122,14 @@ test('ui: updateCount with whitespace only shows 0 words', () => {
   editor.value = '   \n\t  ';
   ctx.updateCount();
   // trim() → '' → 0 words, but text.length = 7
-  assert.strictEqual(statusBar.textContent, '0 Wörter · 7 Zeichen');
+  assert.strictEqual(statusBar.textContent, '0 Words · 7 Characters');
 });
 
 test('ui: updateCount with single word', () => {
   const { ctx, editor, statusBar } = setup();
   editor.value = 'Markdown';
   ctx.updateCount();
-  assert.strictEqual(statusBar.textContent, '1 Wörter · 8 Zeichen');
+  assert.strictEqual(statusBar.textContent, '1 Words · 8 Characters');
 });
 
 test('ui: splitter dblclick sets split to 50%', () => {
