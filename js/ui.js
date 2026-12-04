@@ -4,6 +4,7 @@
   'use strict';
 
   function init(ctx) {
+    if (!ctx || !ctx.editor) return;
     const { editor } = ctx;
 
     // ---------- Toolbar helpers ----------
@@ -15,8 +16,8 @@
       ctx.dirty();
     }
 
-    function wrapSelection(before, after, placeholder, conflict) {
-      applyTransform(Transform.wrapSelection(editor.value, editor.selectionStart, editor.selectionEnd, before, after, placeholder, conflict));
+    function wrapSelection(before, after, conflict) {
+      applyTransform(Transform.wrapSelection(editor.value, editor.selectionStart, editor.selectionEnd, before, after, conflict));
     }
     function prefixLines(prefix) {
       applyTransform(Transform.prefixLines(editor.value, editor.selectionStart, editor.selectionEnd, prefix));
@@ -47,24 +48,24 @@
 
     const actions = {
       clear:     () => {
-        if (!editor.value) return;
+        if (!editor.value.trim()) return;
         if (!confirm('Clear document? (Ctrl+Z = Undo)')) return;
         ctx.pushUndo();
         editor.value = '';
         editor.focus();
         ctx.dirty();
       },
-      bold:      () => wrapSelection('**', '**', 'bold'),
-      italic:    () => wrapSelection('_', '_', 'italic'),
-      strike:    () => wrapSelection('~~', '~~', 'strikethrough'),
-      underline: () => wrapSelection('<u>', '</u>', 'underlined'),
+      bold:      () => wrapSelection('**', '**'),
+      italic:    () => wrapSelection('_', '_'),
+      strike:    () => wrapSelection('~~', '~~'),
+      underline: () => wrapSelection('<u>', '</u>'),
       br:        () => ctx.insertBlock('<br>'),
-      code:      () => wrapSelection('`', '`', 'code'),
+      code:      () => wrapSelection('`', '`'),
       codeblock: codeblockAction,
       pagebreak: () => ctx.insertBlock('\n<div class="page-break"></div>\n'),
-      highlight: () => wrapSelection('==', '==', 'highlight'),
-      sub:       () => wrapSelection('~', '~', 'sub', { before: '^', after: '^' }),
-      sup:       () => wrapSelection('^', '^', 'sup', { before: '~', after: '~' }),
+      highlight: () => wrapSelection('==', '=='),
+      sub:       () => wrapSelection('~', '~', { before: '^', after: '^' }),
+      sup:       () => wrapSelection('^', '^', { before: '~', after: '~' }),
       task:      () => toggleTaskLines(),
       hr:        () => ctx.insertBlock('\n---\n'),
       h1:        () => prefixLines('# '),
@@ -77,8 +78,8 @@
       quote:     () => prefixLines('> '),
       table:     () => ctx.insertBlock(TABLE_TEMPLATE),
       mermaid:   () => ctx.insertBlock(MERMAID_TEMPLATE),
-      link:      () => wrapSelection('[', '](https://)', 'Linktext'),
-      image:     () => wrapSelection('![', '](https://)', 'Alttext'),
+      link:      () => wrapSelection('[', '](https://)'),
+      image:     () => wrapSelection('![', '](https://)'),
     };
 
     // ---------- Burger panel ----------
@@ -179,7 +180,7 @@
       if (k === 'b') { e.preventDefault(); actions.bold(); }
       if (k === 'i') { e.preventDefault(); actions.italic(); }
       if (k === 'k') { e.preventDefault(); actions.link(); }
-      if (k === 'z' && !e.shiftKey && ctx.undoStack.length) { e.preventDefault(); ctx.undo(); }
+      if (k === 'z' && !e.shiftKey && !e.repeat && ctx.undoStack.length) { e.preventDefault(); ctx.undo(); }
       if (k === 'f') { e.preventDefault(); ctx.openSearch(false); }
       if (k === 'h') { e.preventDefault(); ctx.openSearch(true); }
     });

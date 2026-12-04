@@ -8,12 +8,14 @@ function escapeRe(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// Characters that form formatting markers. Used to detect a "gap" between the
-// selection and an outer marker pair (e.g. the `_` in `**_hello_**`).
-const MARKER_CHARS = /^[*_=~`\[\]!<>u/]*$/;
+// Matches formatting markers that can appear in a "gap" between the selection
+// and an outer marker pair: single chars (* _ = ~ ` [ ] ! < > /) plus the
+// whitelisted inline tags <u>, </u>, <br>, <br/>.
+const MARKER_GAP_RE = /^(?:<\/?u>|<br\s*\/?>|[ *_=~`\[\]!<>\/])*$/;
+const MAX_GAP = 6;
 
 function isMarkerGap(s) {
-  return MARKER_CHARS.test(s);
+  return MARKER_GAP_RE.test(s);
 }
 
 // Search outward from `pos` for `marker`. The gap between pos and the marker
@@ -71,7 +73,7 @@ function isInsideSamePair(value, start, end, before, after) {
 // Toggle wrap: if the selection is already wrapped with the same markers,
 // remove them; otherwise wrap it. `conflict` names a marker pair that excludes
 // the current one (sub/sup) and is replaced when found.
-function wrapSelection(value, start, end, before, after, placeholder, conflict) {
+function wrapSelection(value, start, end, before, after, conflict) {
   if (typeof value !== 'string') throw new TypeError('transform: value must be a string');
   const sel = value.slice(start, end);
 
@@ -82,7 +84,7 @@ function wrapSelection(value, start, end, before, after, placeholder, conflict) 
     while (ws > 0 && /[\p{L}\p{N}_]/u.test(value[ws - 1])) ws--;
     while (we < value.length && /[\p{L}\p{N}_]/u.test(value[we])) we++;
     if (we > ws) {
-      return wrapSelection(value, ws, we, before, after, placeholder, conflict);
+      return wrapSelection(value, ws, we, before, after, conflict);
     }
     const newText = before + after;
     return { value: value.slice(0, start) + newText + value.slice(end), selStart: start + before.length, selEnd: start + before.length };
@@ -96,8 +98,8 @@ function wrapSelection(value, start, end, before, after, placeholder, conflict) 
     if (core.startsWith(c.before) && core.endsWith(c.after)) {
       core = core.slice(c.before.length, core.length - c.after.length);
     } else {
-      const m = core.match(new RegExp('^\\s*' + escapeRe(c.before) + '(.*)' + escapeRe(c.after) + '\\s*$'));
-      if (m) { core = m[1]; pad = 1; }
+      const m = core.match(new RegExp('^(\\s*)' + escapeRe(c.before) + '(.*)' + escapeRe(c.after) + '\\s*$'));
+      if (m) { core = m[2]; pad = m[1].length; }
     }
     if (core !== sel) {
       const rs = start + pad, re = end - pad, text = before + core + after;
@@ -119,8 +121,8 @@ function wrapSelection(value, start, end, before, after, placeholder, conflict) 
     if (core.startsWith(before) && core.endsWith(after)) {
       core = core.slice(before.length, core.length - after.length);
     } else {
-      const m = core.match(new RegExp('^\\s*' + escapeRe(before) + '(.*)' + escapeRe(after) + '\\s*$'));
-      if (m) { core = m[1]; pad = 1; }
+      const m = core.match(new RegExp('^(\\s*)' + escapeRe(before) + '(.*)' + escapeRe(after) + '\\s*$'));
+      if (m) { core = m[2]; pad = m[1].length; }
     }
     if (core !== sel) {
       const rs = start + pad, re = end - pad, text = core;
@@ -130,8 +132,8 @@ function wrapSelection(value, start, end, before, after, placeholder, conflict) 
 
   // Markers outside the selection (allowing other formatting layers in between).
   // e.g. **_hello_** with "hello" selected -> remove the ** pair, keep _hello_.
-  const bStart = findMarkerOutward(value, start, before, -1, 6);
-  const aEnd = findMarkerOutward(value, end, after, +1, 6);
+  const bStart = findMarkerOutward(value, start, before, -1, MAX_GAP);
+  const aEnd = findMarkerOutward(value, end, after, +1, MAX_GAP);
   if (bStart !== -1 && aEnd !== -1) {
     const result = stripOuterMarkers(value, bStart, before.length, aEnd, after.length);
     return { value: result, selStart: bStart, selEnd: bStart + (aEnd - bStart - before.length) };
@@ -139,8 +141,8 @@ function wrapSelection(value, start, end, before, after, placeholder, conflict) 
 
   // Conflict markers outside the selection -> replace conflict pair with new pair.
   if (conflict) {
-    const cbStart = findMarkerOutward(value, start, conflict.before, -1, 6);
-    const caEnd = findMarkerOutward(value, end, conflict.after, +1, 6);
+    const cbStart = findMarkerOutward(value, start, conflict.before, -1, MAX_GAP);
+    const caEnd = findMarkerOutward(value, end, conflict.after, +1, MAX_GAP);
     if (cbStart !== -1 && caEnd !== -1) {
       const inner = value.slice(cbStart + conflict.before.length, caEnd);
       const text = before + inner + after;

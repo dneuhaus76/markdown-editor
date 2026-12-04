@@ -238,6 +238,22 @@ test('sanitizeUrl: data:text/html is neutralized', () => {
   );
 });
 
+test('sanitizeUrl: data:image/svg+xml is neutralized (SVG can carry script)', () => {
+  assert.strictEqual(
+    inline('![x](data:image/svg+xml,<svg>test)'),
+    '<img src="#" alt="x">'
+  );
+});
+
+test('sanitizeUrl: raster data URIs pass', () => {
+  assert.ok(inline('![x](data:image/png;base64,iVBOR)').includes('src="data:image/png;base64,iVBOR"'));
+});
+
+test('image alt text is escaped (no attribute injection)', () => {
+  const out = inline('![a" onerror="alert(1)](https://x.example/i.png)');
+  assert.ok(!out.includes('onerror="'), 'alt must not break out of the attribute');
+});
+
 test('sanitizeUrl: protocol-relative URLs pass (relative path)', () => {
   assert.strictEqual(
     inline('[x](//cdn.example.com/file.js)'),

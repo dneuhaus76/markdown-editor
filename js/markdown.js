@@ -7,12 +7,15 @@ function escapeHtml(s) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-// Sanitize URL: positive list. Only http(s), mailto, data:image pass.
+// Sanitize URL: positive list. Only http(s), mailto, and raster image data URIs pass.
+// SVG data URIs are blocked: an embedded SVG can carry script content (XSS).
 // Any other scheme (javascript:, vbscript:, file:) is neutralized to '#'.
 // Relative paths (no scheme) are allowed.
 function sanitizeUrl(url) {
   const trimmed = url.trim();
-  if (/^(https?:|mailto:|data:image\/)/i.test(trimmed)) return trimmed;
+  if (/^(https?:|mailto:)/i.test(trimmed)) return trimmed;
+  // Raster formats only. svg+xml and similar scriptable types are rejected.
+  if (/^data:image\/(png|jpe?g|gif|webp|bmp|avif)[;,]/i.test(trimmed)) return trimmed;
   if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return trimmed; // relative path
   return '#'; // unsafe scheme → neutralize
 }
@@ -32,8 +35,9 @@ function inline(text) {
   // Color spans: <span style="color:#hex">…</span> (display only, no other styles)
   out = out.replace(/&lt;span\s+style=&quot;color:\s*(#[0-9a-fA-F]{3,8}|[a-zA-Z]+)&quot;\s*&gt;([\s\S]*?)&lt;\/span&gt;/g,
     '<span style="color:$1">$2</span>');
-  out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) => '<img src="' + sanitizeUrl(url) + '" alt="' + alt + '">');
-  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text, url) => '<a href="' + sanitizeUrl(url) + '" target="_blank" rel="noopener">' + text + '</a>');
+  // alt goes through escapeHtml: raw alt text could close the attribute and inject handlers.
+  out = out.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => '<img src="' + sanitizeUrl(url.trim()) + '" alt="' + escapeHtml(alt) + '">');
+  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, url) => '<a href="' + sanitizeUrl(url.trim()) + '" target="_blank" rel="noopener">' + text + '</a>');
   // Bold-italic first (***…*** / ___…___), then bold (**…** / __…), then italic.
   out = out.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>');
   out = out.replace(/(^|[^A-Za-z0-9_*])___([^_]+)___/g, '$1<strong><em>$2</em></strong>');
@@ -83,8 +87,14 @@ function buildList(lines) {
   return html;
 }
 
+const MAX_BLOCKQUOTE_DEPTH = 32;
+
 function parse(md) {
   if (typeof md !== 'string') throw new TypeError('markdown: input must be a string');
+  return parseInner(md, 0);
+}
+
+function parseInner(md, depth) {
   const lines = md.replace(/\r\n?/g, '\n').split('\n');
   const out = [];
   let i = 0;
@@ -141,11 +151,15 @@ function parse(md) {
       continue;
     }
 
-    // Blockquote (recursive)
+    // Blockquote (recursive, depth-limited to prevent stack overflow)
     if (/^>\s?/.test(line)) {
       const buf = [];
       while (i < lines.length && /^>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, ''));
-      out.push('<blockquote>' + parse(buf.join('\n')) + '</blockquote>');
+      if (depth >= MAX_BLOCKQUOTE_DEPTH) {
+        out.push('<blockquote>' + escapeHtml(buf.join('\n')) + '</blockquote>');
+      } else {
+        out.push('<blockquote>' + parseInner(buf.join('\n'), depth + 1) + '</blockquote>');
+      }
       continue;
     }
 

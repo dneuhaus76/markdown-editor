@@ -8,7 +8,7 @@ const T = require('../js/transform.js');
 function all(v) { return { value: v, start: 0, end: v.length }; }
 
 test('wrapSelection: insert markers around selection', () => {
-  const r = T.wrapSelection('hello world', 0, 5, '**', '**', 'bold');
+  const r = T.wrapSelection('hello world', 0, 5, '**', '**');
   assert.strictEqual(r.value, '**hello** world');
   assert.strictEqual(r.selStart, 2);
   assert.strictEqual(r.selEnd, 7);
@@ -16,7 +16,7 @@ test('wrapSelection: insert markers around selection', () => {
 
 test('wrapSelection: empty selection on a word wraps the whole word', () => {
   // Cursor inside "abc" (pos 1) → expands to the full word.
-  const r = T.wrapSelection('abc', 1, 1, '**', '**', 'bold');
+  const r = T.wrapSelection('abc', 1, 1, '**', '**');
   assert.strictEqual(r.value, '**abc**');
   assert.strictEqual(r.selStart, 2);
   assert.strictEqual(r.selEnd, 5);
@@ -24,30 +24,30 @@ test('wrapSelection: empty selection on a word wraps the whole word', () => {
 
 test('wrapSelection: empty selection on blank inserts markers only', () => {
   // Cursor between two spaces (pos 2 in 'a  b') → no word to expand, insert empty markers.
-  const r = T.wrapSelection('a  b', 2, 2, '**', '**', 'bold');
+  const r = T.wrapSelection('a  b', 2, 2, '**', '**');
   assert.strictEqual(r.value, 'a **** b');
 });
 
 test('wrapSelection: unwrap already-wrapped selection', () => {
-  const r = T.wrapSelection('**hello** world', 0, 9, '**', '**', 'bold');
+  const r = T.wrapSelection('**hello** world', 0, 9, '**', '**');
   assert.strictEqual(r.value, 'hello world');
 });
 
 test('wrapSelection: toggle off when markers are adjacent (only core marked)', () => {
   // "**hello**" with only "hello" selected -> unwrap.
-  const r = T.wrapSelection('**hello**', 2, 7, '**', '**', 'bold');
+  const r = T.wrapSelection('**hello**', 2, 7, '**', '**');
   assert.strictEqual(r.value, 'hello');
 });
 
 test('wrapSelection: conflict replacement (sub over sup)', () => {
   // Selection is ^sup^, click sub (~ ~) with conflict {before:'^',after:'^'} -> replace.
-  const r = T.wrapSelection('^x^', 0, 3, '~', '~', 'sub', { before: '^', after: '^' });
+  const r = T.wrapSelection('^x^', 0, 3, '~', '~', { before: '^', after: '^' });
   assert.strictEqual(r.value, '~x~');
 });
 
 test('wrapSelection: conflict adjacent replacement', () => {
   // "^x^" with only "x" marked, click sub -> replace pair.
-  const r = T.wrapSelection('^x^', 1, 2, '~', '~', 'sub', { before: '^', after: '^' });
+  const r = T.wrapSelection('^x^', 1, 2, '~', '~', { before: '^', after: '^' });
   assert.strictEqual(r.value, '~x~');
 });
 
@@ -105,35 +105,35 @@ test('escapeRe: escapes regex metacharacters', () => {
 test('wrapSelection: no nesting when selection is inside same-format pair (bold, gap text)', () => {
   const v = '**hello world**';
   const s = v.indexOf('world');
-  const r = T.wrapSelection(v, s, s + 5, '**', '**', 'bold');
+  const r = T.wrapSelection(v, s, s + 5, '**', '**');
   assert.strictEqual(r.value, '**hello world**');
 });
 
 test('wrapSelection: no nesting when selection is inside same-format pair (underline, gap text)', () => {
   const v = '<u>hello world</u>';
   const s = v.indexOf('world');
-  const r = T.wrapSelection(v, s, s + 5, '<u>', '</u>', 'underlined');
+  const r = T.wrapSelection(v, s, s + 5, '<u>', '</u>');
   assert.strictEqual(r.value, '<u>hello world</u>');
 });
 
 test('wrapSelection: no nesting when selection is inside same-format pair (highlight, gap text)', () => {
   const v = '==hello world==';
   const s = v.indexOf('world');
-  const r = T.wrapSelection(v, s, s + 5, '==', '==', 'highlight');
+  const r = T.wrapSelection(v, s, s + 5, '==', '==');
   assert.strictEqual(r.value, '==hello world==');
 });
 
 test('wrapSelection: no nesting when selection is inside same-format pair (strike, gap text)', () => {
   const v = '~~hello world~~';
   const s = v.indexOf('world');
-  const r = T.wrapSelection(v, s, s + 5, '~~', '~~', 'strikethrough');
+  const r = T.wrapSelection(v, s, s + 5, '~~', '~~');
   assert.strictEqual(r.value, '~~hello world~~');
 });
 
 test('wrapSelection: no nesting when selection is inside same-format pair (italic, gap text)', () => {
   const v = '_hello world_';
   const s = v.indexOf('world');
-  const r = T.wrapSelection(v, s, s + 5, '_', '_', 'italic');
+  const r = T.wrapSelection(v, s, s + 5, '_', '_');
   assert.strictEqual(r.value, '_hello world_');
 });
 
@@ -141,14 +141,14 @@ test('wrapSelection: no nesting when selection is inside same-format pair (itali
 test('wrapSelection: fresh wrap on plain text still works', () => {
   const v = 'plain text';
   const s = v.indexOf('text');
-  const r = T.wrapSelection(v, s, s + 4, '**', '**', 'bold');
+  const r = T.wrapSelection(v, s, s + 4, '**', '**');
   assert.strictEqual(r.value, 'plain **text**');
 });
 
 test('wrapSelection: unwrap outer bold in nested formats still works', () => {
   const v = '**_hello_**';
   const s = v.indexOf('hello');
-  const r = T.wrapSelection(v, s, s + 5, '**', '**', 'bold');
+  const r = T.wrapSelection(v, s, s + 5, '**', '**');
   assert.strictEqual(r.value, '_hello_');
 });
 
@@ -156,7 +156,7 @@ test('wrapSelection: applying different format inside same-format pair still wor
   // Inside bold, apply italic -> should wrap with italic (different format)
   const v = '**hello world**';
   const s = v.indexOf('world');
-  const r = T.wrapSelection(v, s, s + 5, '_', '_', 'italic');
+  const r = T.wrapSelection(v, s, s + 5, '_', '_');
   assert.strictEqual(r.value, '**hello _world_**');
 });
 
@@ -165,13 +165,13 @@ test('wrapSelection: two adjacent bold pairs, select word in second pair with ga
   // isInsideSamePair catches it (count of ** before "b" = 3, odd) → unchanged
   const v = '**a** and **hello b**';
   const s = v.lastIndexOf('b');
-  const r = T.wrapSelection(v, s, s + 1, '**', '**', 'bold');
+  const r = T.wrapSelection(v, s, s + 1, '**', '**');
   assert.strictEqual(r.value, '**a** and **hello b**');
 });
 
 test('wrapSelection: partial selection inside bold pair -> no nesting', () => {
   const v = '**hello world**';
   const s = v.indexOf('worl'); // partial: "worl" not "world"
-  const r = T.wrapSelection(v, s, s + 4, '**', '**', 'bold');
+  const r = T.wrapSelection(v, s, s + 4, '**', '**');
   assert.strictEqual(r.value, '**hello world**');
 });
