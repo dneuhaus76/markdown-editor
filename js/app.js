@@ -7,6 +7,10 @@
   const editor = document.getElementById('editor');
   const preview = document.getElementById('preview');
   const fileInput = document.getElementById('file-input');
+  if (!editor || !preview || !fileInput) {
+    console.error('Markdown-Editor: required DOM elements missing');
+    return;
+  }
 
   // Shared context passed to all modules. Functions are resolved at call time
   // so init order only matters for the first render, not for event handlers.

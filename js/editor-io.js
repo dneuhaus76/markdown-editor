@@ -16,7 +16,7 @@
       const reader = new FileReader();
       reader.onload = () => {
         const dataUri = String(reader.result);
-        const alt = (file.name || 'image').replace(/\.[^.]+$/, '');
+        const alt = (file.name || 'image').replace(/\.[^.]+$/, '').replace(/[<>&"']/g, '');
         ctx.pushUndo();
         ctx.insertBlock('![' + alt + '](' + dataUri + ')');
       };
@@ -38,10 +38,15 @@
           editor.value = text;
           ctx.setFileName(mdFile.name);
           ctx.render(); ctx.scheduleSave(); ctx.updateCount();
-        });
+        }).catch(e => alert('Import failed: ' + e.message));
         return;
       }
-      for (const f of files) insertImageFile(f);
+      const oversized = [];
+      for (const f of files) {
+        if (f.size > MDConfig.MAX_IMAGE_BYTES) { oversized.push(f.name); continue; }
+        insertImageFile(f);
+      }
+      if (oversized.length) alert('Bild(er) zu gross (> ' + (MDConfig.MAX_IMAGE_BYTES / 1024 / 1024) + ' MB): ' + oversized.join(', '));
     });
 
     editor.addEventListener('paste', (e) => {

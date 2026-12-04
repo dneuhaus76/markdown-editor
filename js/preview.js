@@ -8,6 +8,7 @@
   const PAPER_LABELS = { normal: 'normal', a4: 'A4', letter: 'Letter' };
 
   function init(ctx) {
+    if (!ctx || !ctx.editor || !ctx.preview) return;
     const { editor, preview } = ctx;
     let paperMode = 'normal';
 
@@ -20,7 +21,7 @@
     async function runMermaid() {
       if (!window.mermaid) return;
       try { await mermaid.run({ nodes: preview.querySelectorAll('.mermaid') }); }
-      catch (e) { /* invalid diagram – show raw text */ }
+      catch (e) { console.warn('Mermaid render failed:', e.message); }
     }
 
     // ---------- Paper pagination ----------
@@ -39,7 +40,7 @@
           continue;
         }
         const s = getComputedStyle(el);
-        const h = el.getBoundingClientRect().height + parseFloat(s.marginTop) + parseFloat(s.marginBottom);
+        const h = Math.round(el.getBoundingClientRect().height + parseFloat(s.marginTop) + parseFloat(s.marginBottom));
         if (used + h > budget && cur.length) { pages.push(cur); cur = []; used = 0; }
         cur.push(el);
         used += h;
@@ -68,19 +69,23 @@
 
     // ---------- Paper size cycling button ----------
     const btnPaper = document.getElementById('btn-paper');
-    btnPaper.addEventListener('click', () => {
-      const idx = PAPER_MODES.indexOf(paperMode);
-      paperMode = PAPER_MODES[(idx + 1) % PAPER_MODES.length];
-      applyPaperMode();
-      render();
-    });
+    if (btnPaper) {
+      btnPaper.addEventListener('click', () => {
+        const idx = PAPER_MODES.indexOf(paperMode);
+        paperMode = PAPER_MODES[(idx + 1) % PAPER_MODES.length];
+        applyPaperMode();
+        render();
+      });
+    }
 
     function applyPaperMode() {
       preview.classList.toggle('a4-page', paperMode !== 'normal');
       preview.classList.toggle('paper-letter', paperMode === 'letter');
-      btnPaper.dataset.mode = paperMode;
-      btnPaper.title = 'Page size: ' + PAPER_LABELS[paperMode];
-      btnPaper.classList.toggle('active', paperMode !== 'normal');
+      if (btnPaper) {
+        btnPaper.dataset.mode = paperMode;
+        btnPaper.title = 'Page size: ' + PAPER_LABELS[paperMode];
+        btnPaper.classList.toggle('active', paperMode !== 'normal');
+      }
       // @page cannot be set via a selector – inject a style tag for Letter.
       let tag = document.getElementById('paper-page-style');
       if (paperMode === 'letter') {
@@ -116,7 +121,7 @@
       render();
     });
 
-    // ---------- Scroll-sync (proportional) ----------
+    // ---------- Scroll-sync (proportional, rAF-throttled) ----------
     function syncScroll(src, dst) {
       const max = src.scrollHeight - src.clientHeight;
       if (max <= 0) return;
@@ -125,8 +130,15 @@
       if (Math.abs(dst.scrollTop - target) <= 1) return;
       dst.scrollTop = target;
     }
-    editor.addEventListener('scroll', () => syncScroll(editor, preview));
-    preview.addEventListener('scroll', () => syncScroll(preview, editor));
+    let scrollRaf = null;
+    editor.addEventListener('scroll', () => {
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => { scrollRaf = null; syncScroll(editor, preview); });
+    });
+    preview.addEventListener('scroll', () => {
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => { scrollRaf = null; syncScroll(preview, editor); });
+    });
 
     // Expose to other modules via ctx.
     ctx.render = render;

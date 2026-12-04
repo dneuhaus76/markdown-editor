@@ -4,6 +4,7 @@
   'use strict';
 
   function init(ctx) {
+    if (!ctx || !ctx.editor) return;
     const { editor } = ctx;
     let searchBar = null;
     let searchMatches = [];
@@ -114,16 +115,19 @@
     }
 
     function replaceOne() {
+      if (!searchBar) return;
       if (currentMatchIdx < 0 || currentMatchIdx >= searchMatches.length) return;
       const m = searchMatches[currentMatchIdx];
       const rInput = searchBar.querySelector('.replace-input');
       ctx.pushUndo();
       editor.setRangeText(rInput.value, m.start, m.end, 'select');
       ctx.scheduleRender(); ctx.scheduleSave(); ctx.updateCount();
+      // Re-sync matches after replacement (length may have changed).
       searchBar.querySelector('.search-input').dispatchEvent(new Event('input', { bubbles: true }));
     }
 
     function replaceAll() {
+      if (!searchBar) return;
       const sInput = searchBar.querySelector('.search-input');
       const rInput = searchBar.querySelector('.replace-input');
       const q = sInput.value;
@@ -132,15 +136,20 @@
       ctx.pushUndo();
       const lval = val.toLowerCase();
       const lq = q.toLowerCase();
-      let newVal = '', lastIdx = 0, pos = 0, count = 0;
+      const parts = [];
+      let lastIdx = 0, pos = 0, count = 0;
       while ((pos = lval.indexOf(lq, lastIdx)) !== -1) {
-        newVal += val.slice(lastIdx, pos) + rInput.value;
+        const orig = val.slice(pos, pos + q.length);
+        let rep = rInput.value;
+        if (orig === orig.toUpperCase() && orig !== orig.toLowerCase()) rep = rep.toUpperCase();
+        else if (orig[0] === orig[0].toUpperCase() && orig[0] !== orig[0].toLowerCase()) rep = rep.charAt(0).toUpperCase() + rep.slice(1);
+        parts.push(val.slice(lastIdx, pos), rep);
         lastIdx = pos + q.length;
         count++;
       }
-      newVal += val.slice(lastIdx);
+      parts.push(val.slice(lastIdx));
       if (count > 0) {
-        editor.value = newVal;
+        editor.value = parts.join('');
         ctx.scheduleRender(); ctx.scheduleSave(); ctx.updateCount();
         searchMatches = [];
         currentMatchIdx = -1;
