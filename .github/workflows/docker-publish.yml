@@ -113,7 +113,7 @@ jobs:
         run: |
           export BT="$ANDROID_HOME/build-tools/35.0.0"
           export PLATFORM="$ANDROID_HOME/platforms/android-34"
-          export SRC="build-android/app/src/main"
+          export SRC="android/app/src/main"
           export ASSETS="$SRC/assets"
           VERSION="${{ steps.ver.outputs.version }}"
 
@@ -166,17 +166,17 @@ jobs:
           $BT/apksigner sign \
             --ks /tmp/apk-build/debug.keystore \
             --ks-pass pass:android --key-pass pass:android \
-            --out "build-android/MarkdownEditor-v${VERSION}.apk" \
+            --out "android/MarkdownEditor-v${VERSION}.apk" \
             /tmp/apk-build/unsigned.apk
 
           echo "[7/7] verify"
-          $BT/apksigner verify "build-android/MarkdownEditor-v${VERSION}.apk"
+          $BT/apksigner verify "android/MarkdownEditor-v${VERSION}.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: markdown-editor-android
-          path: build-android/MarkdownEditor-v*.apk
+          path: android/MarkdownEditor-v*.apk
           retention-days: 30
 
       - name: Publish GitHub Release
@@ -184,7 +184,7 @@ jobs:
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           name: MarkdownEditor v${{ steps.ver.outputs.version }}
-          files: build-android/MarkdownEditor-v*.apk
+          files: android/MarkdownEditor-v*.apk
           generate_release_notes: true
 
   # Der dedizierte Benachrichtigungs-Job

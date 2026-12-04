@@ -14,8 +14,8 @@ _arch/
 *.lock
 
 # Build artifacts
-build-android/*.apk
-build-android/*.idsig
-build-android/app/src/main/assets/css/
-build-android/app/src/main/assets/js/
-build-android/app/src/main/assets/index.html
+android/*.apk
+android/*.idsig
+android/app/src/main/assets/css/
+android/app/src/main/assets/js/
+android/app/src/main/assets/index.html
