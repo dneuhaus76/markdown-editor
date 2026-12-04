@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - 'tests/**'
       - '_arch/**'
       - 'ToDo.md'
       - 'README.md'
@@ -28,6 +27,9 @@ jobs:
         run: |
           echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
           echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Run tests
+        run: node --test tests/
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
