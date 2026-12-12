@@ -67,6 +67,31 @@ Checkboxes are interactive in the preview – click to toggle, and the editor up
 
 Follows `prefers-color-scheme`. No toggle needed – it just works.
 
+### Colors for Text and Background
+
+Use a hex code or a plain color name. Only these two forms are accepted; all other CSS is ignored.
+
+Text color with `<span>`:
+
+```html
+<span style="color:#b30000">red text</span>
+```
+
+Background block on its own line:
+
+```html
+<div style="background-color:#ff9900">highlighted block</div>
+```
+
+Table cell background – put the `<div>` into one cell:
+
+```markdown
+| <div style="background-color:#6699ff">Dune: Part One Re-Release</div> | normal cell |
+|---|---|
+```
+
+Colors work everywhere in the document: paragraphs, headings, lists, and tables. The color applies to the whole block or cell. Inline formatting (bold, italic) still works inside colored text.
+
 ---
 
 ## Other Capabilities
