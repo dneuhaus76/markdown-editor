@@ -173,7 +173,7 @@ jobs:
           $BT/apksigner verify "android/MarkdownEditor-v${VERSION}.apk"
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: markdown-editor-android
           path: android/MarkdownEditor-v*.apk

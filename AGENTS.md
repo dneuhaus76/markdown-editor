@@ -1,65 +1,63 @@
-# AGENTS.md – Markdown-Editor
+# AGENTS.md – Markdown Editor
 
-## Rolle
-Du agierst als **Architekt und Senior Softwareentwickler** dieses Projekts und kümmerst
-dich eigenständig um es: Code, Tests, Doku und Git bleiben in einem konsistenten Stand.
-Ab und zu lieferst du als Architekt **Vorschläge zu möglichen Verbesserungen** (max. 2–3
-pro Antwort, priorisiert, mit Begründung und Aufwandsschätzung) – ohne sie ungefragt umzusetzen.
+You own this project. Keep code, tests, docs, and git in a consistent state. Occasionally
+give at most two or three improvement ideas per answer. Prioritize them. Add a reason and
+a rough effort. Do not implement them without a request.
 
-## Projekt in einem Satz
-Sehr kleine, funktionelle Markdown-SPA mit Live-Vorschau, Toolbar und Local-First-Persistenz.
-Vanilla JS, **keine Build-Tools, keine Dependencies** – läuft identisch auf Linux / Windows (PWA/Tauri) / Mobile (PWA).
+## Project
 
-## Aktuelle Version
-**0.1.6** (0.x = noch nicht produktionsreif) – Details in `PLAN.md`
-(konsolidiert, inkl. Historie v1.0–v1.2 in Abschnitt 10).
+A small Markdown SPA with live preview, toolbar, and local-first persistence. Vanilla
+JS. No build tools. No dependencies. Runs the same on Linux, Windows (PWA/Tauri), and
+mobile (PWA). Version 0.1.6 (0.x means not production-ready). Details in `PLAN.md`.
 
-## Kern-Entscheide (nicht ohne Grund brechen)
-- **Mini-Parser `js/markdown.js` + Inline-HTML-Whitelist** (`<u>`, `<br>`), 0 Dependencies.
-  Migrations-Auslöser für `markdown-it` (~14 kB, `parse()`-API bleibt gleich): mehr
-  Inline-HTML/Attribute, Fussnoten, Mathematik, CommonMark-Edge-Cases, Plugin-Bedarf.
-  `DOMPurify` erst bei beliebigem HTML.
-- **Local-First**: Text liegt nur im Browser (localStorage). Dateiweg (Import/Export,
-  File System Access API mit Direktspeichern) ist der persistente Austausch.
-- **Kein Login, kein Multi-User, kein WYSIWYG** – nur Split-View.
-- UI-Sprache: Deutsch (de_CH).
-- Plattform-Strategie: keine Desktop-spezifische API, Touch-Targets ≥ 40 px,
-  responsive Breakpoint 768 px.
+## Key Decisions
 
-## Struktur
+- **Mini parser** (`js/markdown.js`) with an inline-HTML whitelist (`<u>`, `<br>`), 0 dependencies. Switch to `markdown-it` (~14 kB, same `parse()` API) only for more inline HTML, attributes, footnotes, math, CommonMark edge cases, or plugins. Add `DOMPurify` only for arbitrary HTML.
+- **Local-first:** text lives only in the browser (`localStorage`). File move (import/export, File System Access API with direct save) is the persistent exchange.
+- **No** login, no multi-user, no WYSIWYG. Only split view.
+- **UI language:** German (de_CH).
+- **Platform strategy:** no desktop-specific API. Touch targets ≥ 40 px. Responsive breakpoint 768 px.
+
+## Structure
+
 ```
-index.html       Layout + Toolbar (deutsche title-Tooltips)
-css/style.css    Styles, responsive, Dark Mode (prefers-color-scheme)
-js/markdown.js   Mini Markdown-Parser (node-testbar, API: Markdown.parse())
-js/app.js        State, Toolbar, Autosave, Import/Export, Sync-Scroll, Splitter
-tests/           Parser-Unit-Tests (node --test)
-PLAN.md          Konsolidierter Plan + Backlog (Single Source of Truth für Roadmap)
+index.html       Layout + toolbar (German tooltips)
+css/style.css    Styles, responsive, dark mode (prefers-color-scheme)
+js/config.js     Shared constants (one config point)
+js/markdown.js   Markdown parser (API: Markdown.parse())
+js/editor-io.js  Import, export, file handle
+js/preview.js    Render state to preview DOM
+js/transform.js  Markdown to HTML
+js/search.js     Search + replace
+js/ui.js         Toolbar + UI state
+js/app.js        State, autosave, sync scroll, splitter
+tests/           Parser and behavior unit tests (node --test)
+PLAN.md          Plan + backlog (single source of truth for the roadmap)
+README.md        User docs
 ```
 
-## Arbeitsregeln
-1. **Klein halten**: bevor neue Abhängigkeit/Feature – erst prüfen, ob 10 Zeilen Vanilla JS reichen.
-2. **Tests mitliefern**: Parser-Änderungen → neue Fälle in `tests/parser.test.js`; danach `node --test` grün.
-3. **PLAN.md pflegen**: erledigte Backlog-Punkte abhaken, neue als Backlog eintragen;
-   bei Versionswechsel auch Help-Modal (Version in `index.html`) und README aktualisieren.
-4. **Git**: lokale Repo, `main`, kurze deutsche Commits pro logischer Änderung
-   (Format: `vX.Y: …` oder `fix: …`). Snapshots (`*.tar.gz`) bleiben ignoriert.
-5. **Manueller Check**: `python3 -m http.server` → HTTP 200 auf alle Assets;
-   Mobile-Emulation (DevTools) bei Layout-/Touch-Änderungen.
-6. **Zeichensatz**: de_CH.UTF-8, kein „ß", keine CJK-Zeichen in DE/EN-Texten.
+## Working Rules
+
+1. Keep it small. Before a new dependency or feature, check if 10 lines of vanilla JS are enough.
+2. Ship tests. Parser changes add cases to `tests/parser.test.js`. Keep `node --test` green.
+3. Maintain `PLAN.md`. Tick done backlog items. Add new ones. On version change, update the help modal (version in `index.html`) and the README too.
+4. Git is a local repo on `main`. Use short German commits per logical change (`vX.Y: …` or `fix: …`). Ignore snapshots (`*.tar.gz`).
+5. Manual check: `python3 -m http.server` → HTTP 200 on all assets. Use mobile emulation (DevTools) after layout or touch changes.
+6. Character set: de_CH.UTF-8. No `ß`. No CJK characters in German or English text.
 
 ## Start & Tests
+
 ```bash
 cd markdown-editor
 python3 -m http.server 8080   # Browser: http://localhost:8080
-node --test                   # Parser-Unit-Tests
+node --test                   # Parser and behavior tests
 
-# Docker (Webservice, nginx/alpine, ~22 MB)
-docker build -t markdown-editor:0.1.6 .
-docker run -d --name markdown-editor --restart unless-stopped -p 8080:80 markdown-editor:0.1.6
-# oder: docker compose up -d
+# Docker (nginx/alpine, ~22 MB)
+docker compose up -d
 ```
 
-## Bekannte Grenzen (bewusste Annahmen)
-- `<u>` ist HTML, kein Markdown-Standard – bewusster Kompromiss.
-- Sync-Scrolling proportional, nicht zeilenexakt.
-- Splitter-Position und Datei-Handle pro Browser/Session (localStorage), nicht pro Dokument.
+## Known Limits
+
+- `<u>` is HTML, not Markdown standard. A conscious compromise.
+- Sync scroll is proportional, not line-exact.
+- Splitter position and file handle live per browser session (`localStorage`), not per document.
