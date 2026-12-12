@@ -123,6 +123,21 @@ test('table', () => {
   assert.match(html, /<tbody><tr><td>1<\/td><td>2<\/td><\/tr><\/tbody><\/table>/);
 });
 
+test('table cell background color via div syntax', () => {
+  const md = '| <div style="background-color:#6699ff">Dune: Part One Re-Release</div> | plain |\n|---|---|\n| **bold** | red |';
+  const html = parse(md);
+  // Header row renders as th, body rows as td – both accept the background.
+  assert.match(html, /<th style="background-color:#6699ff">Dune: Part One Re-Release<\/th>/);
+  assert.match(html, /<td><strong>bold<\/strong><\/td>/);
+});
+
+test('table cell background rejects colors outside whitelist', () => {
+  const md = '| <div style="background-color:red;background-image:url(x)">t</div> | b |\n|---|---|\n| a | c |';
+  const html = parse(md);
+  // No attribute is injected; the cell stays escaped plain text.
+  assert.ok(!/<(td|th) style=/.test(html));
+});
+
 test('blockquote', () => {
   assert.strictEqual(parse('> Quote'), '<blockquote><p>Quote</p></blockquote>');
 });

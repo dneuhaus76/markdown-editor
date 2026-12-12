@@ -60,6 +60,31 @@ function splitRow(line) {
   return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
 }
 
+// Cell background color: <div style="background-color:#hex">text</div> as the whole cell content.
+// Returns null when the cell holds anything else, so normal cells stay untouched.
+const BG_CELL_RE = /^<div\s+style="background-color:\s*(#[0-9a-fA-F]{3,8}|[a-zA-Z]+)"\s*>([\s\S]*?)<\/div>$/;
+
+// A color value is safe only as a bare hex code or plain name. Values with extra
+// declarations (e.g. ";background-image:url(...)") are rejected: they must not leak into an attribute.
+function isValidBgColor(color) {
+  return /^#[0-9a-fA-F]{3,8}$/.test(color) || /^[a-zA-Z]+$/.test(color);
+}
+
+function parseBgCell(cell) {
+  const m = cell.match(BG_CELL_RE);
+  if (!m) return null;
+  // Defense in depth: even if the regex were loosened later, only valid colors pass.
+  if (!isValidBgColor(m[1])) return null;
+  return { bg: m[1], inner: inline(m[2]) };
+}
+
+// Render one table cell; applies background-color when the cell uses the div syntax.
+function renderCell(tag, cell) {
+  const bg = parseBgCell(cell);
+  if (!bg) return '<' + tag + '>' + inline(cell) + '</' + tag + '>';
+  return '<' + tag + ' style="background-color:' + bg.bg + '">' + bg.inner + '</' + tag + '>';
+}
+
 // Build nested lists from consecutive list lines (2 spaces or 1 tab per indent level).
 function buildList(lines) {
   const lvl = (l) => l.match(/^\s*/)[0].replace(/\t/g, '  ').length >> 1;
@@ -173,11 +198,11 @@ function parseInner(md, depth) {
         rows.push(splitRow(lines[i++]));
       }
       let t = '<table><thead><tr>';
-      for (const c of header) t += '<th>' + inline(c) + '</th>';
+      for (const c of header) t += renderCell('th', c);
       t += '</tr></thead><tbody>';
       for (const r of rows) {
         t += '<tr>';
-        for (const c of r) t += '<td>' + inline(c) + '</td>';
+        for (const c of r) t += renderCell('td', c);
         t += '</tr>';
       }
       t += '</tbody></table>';
