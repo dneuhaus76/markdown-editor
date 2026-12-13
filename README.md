@@ -1,16 +1,24 @@
 # Markdown Editor
 
-A tiny, fast Markdown editor with live preview and A4 page preview (A browser app). No framework. No build step. No dependencies. Just open `index.html` and write.
+[![Live Demo](https://img.shields.io/badge/demo-live-brightgreen)](https://dneuhaus76.github.io/markdown-editor/)
+[![Docker Hub](https://img.shields.io/badge/docker-dneuhaus76%2Fmarkdown--editor-blue)](https://hub.docker.com/r/dneuhaus76/markdown-editor)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-green.svg)](LICENSE)
+
+A small, fast Markdown editor with split live preview, A4 printing, and local-first persistence. No framework, build step, or runtime dependencies.
+
+**[Open the live app](https://dneuhaus76.github.io/markdown-editor/)**
 
 ---
 
-## Key Features
+## Highlights
 
-* Can be run directy by starting `index.html` in any modern browser. No installation needed
-* Can be run on Mobiles
-- Can be run in a Docker image, zero runtime dependencies (Mermaid loaded from CDN).
-  - alpine Images built on dockerhub (amd64,arm64)
-<br>
+- Live editor and preview split view
+- A4 page preview and print-to-PDF
+- Mermaid diagrams
+- File import/export and local autosave
+- Responsive desktop and mobile interface
+- Docker image for amd64 and arm64
+
 ### A4 Page View & Print-to-PDF
 
 Toggle the **A4** button to see your document with real page breaks at exactly 210 × 297 mm. The print stylesheet maps 1:1 to physical paper – no surprises when you hit `Ctrl+P`. Ideal for documents that must look right on paper (reports, letters, handouts).
@@ -111,29 +119,33 @@ Colors work everywhere in the document: paragraphs, headings, lists, and tables.
 
 ## Start
 
-### no Docker
+### Browser
 
 Simply open `index.html` in any modern browser.
 
-Or
-
 ```bash
-cd markdown-editor
 python3 -m http.server 8080
 # → http://localhost:8080
 ```
 
-### Docker (Images on dockerhub)
+### Docker
 
-Simply download from dockerhub und start:
-`docker run -d -p 8080:80 --name markdown-editor dneuhaus76/markdown-editor`
+Pull the published image and start it:
 
-Or (build your own)
+```bash
+docker run -d \
+  --name markdown-editor \
+  --restart unless-stopped \
+  -p 8080:80 \
+  dneuhaus76/markdown-editor
+```
+
+Or build the image locally:
 
 ```bash
 docker build -t markdown-editor:0.x .
 docker run -d --name markdown-editor --restart unless-stopped -p 8080:80 markdown-editor:0.x
-# → http://localhost:8080 (gzip, cache headers, health check)
+# → http://localhost:8080
 ```
 
 ---
@@ -154,7 +166,7 @@ docker-compose.yml (not needed by application)
 
 ## Platform Strategy
 
-- **Linux / Desktop**: browser (today)
+- **Linux / Desktop**: browser
 - **Windows**: PWA or Tauri wrapper around the same base
 - **Mobile**: PWA (responsive, touch-optimized)
 
