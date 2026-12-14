@@ -56,6 +56,16 @@ node --test                   # Parser and behavior tests
 docker compose up -d
 ```
 
+## Release Workflow
+
+Bump only via `scripts/release.sh` — never edit VERSION by hand:
+
+1. Script bumps `VERSION`, syncs the `__VERSION__` placeholder in `index.html` (help modal), commits and pushes.
+2. CI triggers on the `VERSION` change only (`docker-publish.yml`): Docker multi-arch build, APK, GitHub Release. A bump gate rejects non-increasing versions.
+3. Tests run separately on every push/PR (`ci.yml`, `node --test`).
+
+Keep both in sync when adding version strings elsewhere: `.release-sync` list and the placeholder mechanism.
+
 ## Known Limits
 
 - `<u>` is HTML, not Markdown standard. A conscious compromise.
