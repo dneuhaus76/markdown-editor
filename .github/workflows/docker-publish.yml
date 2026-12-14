@@ -1,13 +1,15 @@
 name: Docker Publish
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore:
-      - 'tests/**'
-      - '_arch/**'
-      - 'ToDo.md'
-      - 'README.md'
+    paths:
+      - 'VERSION'          # Release-Gate: nur ein VERSION-Change baut + publiziert
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   REGISTRY: docker.io
@@ -16,12 +18,21 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: write
+    permissions: { contents: read }
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
+
+      # Gate gegen falsche Bumps: NEW muss strikt groesser als OLD sein.
+      - name: Check version bump
+        if: github.event_name == 'push'
+        run: |
+          OLD=$(git show HEAD~1:VERSION 2>/dev/null || echo "0.0.0")
+          NEW=$(tr -d '[:space:]' < VERSION)
+          if [ "$(printf '%s\n%s' "$OLD" "$NEW" | sort -V | tail -n1)" != "$NEW" ] \
+             || [ "$OLD" = "$NEW" ]; then
+            echo "::error::VERSION not bumped: $OLD -> $NEW"; exit 1
+          fi
 
       - name: Read version & build date
         id: ver
@@ -30,20 +41,20 @@ jobs:
           echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
 
       - name: Set up Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Login to Docker Hub
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build & push (amd64 + arm64)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -58,15 +69,6 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Update Docker Hub description
-        run: |
-          jq -n --arg desc "$(cat README.md)" '{full_description: $desc}' | \
-            curl -s -X PATCH \
-              -u "${{ vars.DOCKERHUB_USERNAME }}:${{ secrets.DOCKERHUB_TOKEN }}" \
-              -H "Content-Type: application/json" \
-              -d @- \
-              "https://hub.docker.com/v2/repositories/dneuhaus76/markdown-editor/"
-
   # Android APK Build (x86_64 runner – no QEMU needed)
   android:
     needs: [build]
@@ -75,7 +77,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Read version
         id: ver
@@ -87,10 +89,20 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Cache Android SDK + aapt2
+        id: cache-sdk
+        uses: actions/cache@v5
+        with:
+          path: |
+            ${{ runner.temp }}/android-sdk
+            /tmp/aapt2
+          key: android-${{ hashFiles('android/app/src/main/**') }}-cmdtools11076708-aapt2-8.5.0
+
       - name: Install Android SDK
         id: sdk
+        if: steps.cache-sdk.outputs.cache-hit != 'true'
         run: |
-          export ANDROID_HOME="$RUNNER_WORKSPACE/android-sdk"
+          export ANDROID_HOME="${{ runner.temp }}/android-sdk"
           mkdir -p "$ANDROID_HOME/cmdline-tools"
           wget -q "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -O /tmp/tools.zip
           unzip -q /tmp/tools.zip -d "$ANDROID_HOME/cmdline-tools"
@@ -98,9 +110,9 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             --sdk_root="$ANDROID_HOME" \
             "platforms;android-34" "build-tools;35.0.0" > /dev/null
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
 
       - name: Download aapt2 (x86_64 native)
+        if: steps.cache-sdk.outputs.cache-hit != 'true'
         run: |
           mkdir -p /tmp/aapt2
           wget -q "https://dl.google.com/android/maven2/com/android/tools/build/aapt2/8.5.0-11315950/aapt2-8.5.0-11315950-linux.jar" -O /tmp/aapt2/aapt2.jar
@@ -109,7 +121,7 @@ jobs:
       - name: Build APK
         env:
           AAPT2_BIN: /tmp/aapt2/aapt2
-          ANDROID_HOME: ${{ steps.sdk.outputs.ANDROID_HOME }}
+          ANDROID_HOME: ${{ runner.temp }}/android-sdk
         run: |
           export BT="$ANDROID_HOME/build-tools/35.0.0"
           export PLATFORM="$ANDROID_HOME/platforms/android-34"
@@ -173,14 +185,14 @@ jobs:
           $BT/apksigner verify "android/MarkdownEditor-v${VERSION}.apk"
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: markdown-editor-android
           path: android/MarkdownEditor-v*.apk
           retention-days: 30
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v4
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           name: MarkdownEditor v${{ steps.ver.outputs.version }}
@@ -201,22 +213,18 @@ jobs:
           ANDROID_RESULT: ${{ needs.android.result }}
         run: |
           case "${RESULT}" in
-            success) ICON_D="✅"; TEXT_D="SUCCESS" ;;
-            failure) ICON_D="❌"; TEXT_D="FAILED" ;;
-            cancelled) ICON_D="⚠️"; TEXT_D="CANCELLED" ;;
-            *) ICON_D="⚪"; TEXT_D="UNKNOWN" ;;
+            success) ICON_D="[OK]" ;;
+            failure) ICON_D="[X] " ;;
+            cancelled) ICON_D="[!]" ;;
+            *) ICON_D="[?]" ;;
           esac
           case "${ANDROID_RESULT}" in
-            success) ICON_A="✅"; TEXT_A="SUCCESS" ;;
-            failure) ICON_A="❌"; TEXT_A="FAILED" ;;
-            skipped) ICON_A="⏭️"; TEXT_A="SKIPPED" ;;
-            *) ICON_A="⚪"; TEXT_A="UNKNOWN" ;;
+            success) ICON_A="[OK]" ;;
+            failure) ICON_A="[X] " ;;
+            skipped|*) ICON_A="[-]" ;;
           esac
 
-          MESSAGE=$(printf '%s *Docker:* %s\n%s *Android APK:* %s\n*Workflow: markdown-editor*\n*User:* %s' \
-            "${ICON_D}" "${TEXT_D}" "${ICON_A}" "${TEXT_A}" "${{ github.actor }}")
-
-          curl -s -f --retry 3 --retry-delay 2 --retry-all-errors -X POST "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
+          curl -s -f --retry 3 --retry-delay 2 --retry-all-errors \
+            -X POST "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${TG_CHAT_ID}" \
-            --data-urlencode "text=${MESSAGE}" \
-            -d "parse_mode=Markdown"
+            --data-urlencode "text=[$ICON_D/$ICON_A] markdown-editor: Docker=$RESULT Android=$ANDROID_RESULT (user: $GITHUB_ACTOR)" || true
