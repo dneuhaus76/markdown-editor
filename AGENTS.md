@@ -64,7 +64,7 @@ Bump only via `scripts/release.sh` — never edit VERSION by hand:
 2. CI triggers on the `VERSION` change only (`docker-publish.yml`): Docker multi-arch build, APK, GitHub Release. A bump gate rejects non-increasing versions.
 3. Tests run separately on every push/PR (`ci.yml`, `node --test`).
 
-Keep both in sync when adding version strings elsewhere: `.release-sync` list and the placeholder mechanism.
+When adding new version strings elsewhere (landing page, docs), list them in the release script so they stay in sync.
 
 ## Known Limits
 
