@@ -175,6 +175,6 @@ docker-compose.yml (not needed by application)
 
 ## License
 
-[GPL-3.0](LICENSE) (copyleft) – derivatives must stay open source.
+[GPL-3.0](LICENSE) (copyleft) — derivatives must stay open source.
 
 Copyright (C) 2026 Daniel Neuhaus

@@ -3,7 +3,7 @@
 FROM nginx:1.27-alpine
 
 # ===== Buildzeit-Variablen (für dynamische Metadaten) =====
-ARG VERSION=0.1.14
+ARG VERSION=__VERSION__   # sentinel; overridden via --build-arg in CI (docker-publish.yml), SSOT: VERSION file
 ARG VCS_REF=dev
 ARG BUILD_DATE
 ARG TARGETARCH

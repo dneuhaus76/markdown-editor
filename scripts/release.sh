@@ -4,7 +4,7 @@
 set -euo pipefail
 
 OLD=$(tr -d '[:space:]' < VERSION)
-NEW=$(awk -F. '{printf "%d.%d.%d", $1, $2, $3 + 1}' VERSION)
+NEW=$(awk -F. '{printf "%d.%d.%03d", $1, $2, $3 + 1}' VERSION)   # PATCH zero-padded to 3 digits (0.1.023)
 
 echo "$NEW" > VERSION
 

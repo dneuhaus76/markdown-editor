@@ -8,7 +8,7 @@ a rough effort. Do not implement them without a request.
 
 A small Markdown SPA with live preview, toolbar, and local-first persistence. Vanilla
 JS. No build tools. No dependencies. Runs the same on Linux, Windows (PWA/Tauri), and
-mobile (PWA). Version 0.1.6 (0.x means not production-ready). Details in `PLAN.md`.
+mobile (PWA). Version 0.1.023 (0.x means not production-ready). SSOT: `VERSION` file, kept in sync via `.release-sync`.
 
 ## Key Decisions
 
@@ -32,7 +32,6 @@ js/search.js     Search + replace
 js/ui.js         Toolbar + UI state
 js/app.js        State, autosave, sync scroll, splitter
 tests/           Parser and behavior unit tests (node --test)
-PLAN.md          Plan + backlog (single source of truth for the roadmap)
 README.md        User docs
 ```
 
@@ -40,7 +39,7 @@ README.md        User docs
 
 1. Keep it small. Before a new dependency or feature, check if 10 lines of vanilla JS are enough.
 2. Ship tests. Parser changes add cases to `tests/parser.test.js`. Keep `node --test` green.
-3. Maintain `PLAN.md`. Tick done backlog items. Add new ones. On version change, update the help modal (version in `index.html`) and the README too.
+3. Keep version strings in sync: `VERSION` is the SSOT; every file with an embedded version must be listed in `.release-sync`. Never bump a version by hand. Pages serve static files from `main`/root (no Jekyll build, no workflow needed).
 4. Git is a local repo on `main`. Use short German commits per logical change (`vX.Y: …` or `fix: …`). Ignore snapshots (`*.tar.gz`).
 5. Manual check: `python3 -m http.server` → HTTP 200 on all assets. Use mobile emulation (DevTools) after layout or touch changes.
 6. Character set: de_CH.UTF-8. No `ß`. No CJK characters in German or English text.
