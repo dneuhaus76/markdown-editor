@@ -3,7 +3,7 @@
 set -euo pipefail
 
 OLD=$(tr -d '[:space:]' < VERSION)
-NEW=$(awk -F. '{printf "%d.%d.%03d", $1, $2, $3 + 1}' VERSION)
+NEW=$(awk -F. '{printf "%d.%d.%d", $1, $2, $3 + 1}' VERSION)
 
 echo "$NEW" > VERSION
 
