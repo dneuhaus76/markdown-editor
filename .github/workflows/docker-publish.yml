@@ -91,7 +91,7 @@ jobs:
 
       - name: Cache Android SDK + aapt2
         id: cache-sdk
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ${{ runner.temp }}/android-sdk
@@ -192,7 +192,7 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v4
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           name: MarkdownEditor v${{ steps.ver.outputs.version }}
