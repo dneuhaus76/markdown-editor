@@ -7,7 +7,10 @@ NEW=$(awk -F. '{printf "%d.%d.%d", $1, $2, $3 + 1}' VERSION)
 
 echo "$NEW" > VERSION
 
-# Replace placeholder in index.html (static replacement for client-side use)
+# Replace placeholder in index.html (static replacement for client-side use).
+# First restore the canonical placeholder: a previous bump may have replaced it
+# with an old version string (literal replace is idempotent-safe this way).
+sed -i 's|<p><strong>Version [^<]*</strong></p>|<p><strong>Version __VERSION__</strong></p>|' index.html
 sed -i "s|__VERSION__|$NEW|" index.html
 
 git add VERSION index.html
