@@ -65,6 +65,8 @@
         mapDirty = true;
         syncScroll('editor');
       });
+      // Content changed -> old map positions are stale; force a rebuild.
+      mapDirty = true;
       syncScroll('editor'); // keep both panes aligned after the DOM changed
     }
     let renderTimer = null;
