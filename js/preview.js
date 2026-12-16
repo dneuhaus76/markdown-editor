@@ -187,14 +187,20 @@
       return Math.round((pos / Math.max(1, lineCount - 1)) * srcMax);
     }
 
+    let syncLock = 0; // programmatic-scroll guard: suppress the scroll event we just caused
     function syncScroll(direction) {
       const view = document.body.dataset.view;
       if (view === 'editor') return; // mobile: preview pane hidden
       if (mapDirty) buildSyncMap();
       if (view === 'preview') return; // mobile: editor pane hidden
+      if (syncLock) return; // echo of our own programmatic scroll -> ignore
       const target = direction === 'preview' ? previewScrollTarget() : editorScrollTarget();
       const dst = direction === 'preview' ? editor : preview;
-      if (Math.abs(dst.scrollTop - target) > 1) dst.scrollTop = target;
+      if (Math.abs(dst.scrollTop - target) > 1) {
+        syncLock = 1;
+        dst.scrollTop = target;
+        setTimeout(() => { syncLock = 0; }, 0);
+      }
     }
 
     let scrollRaf = null;

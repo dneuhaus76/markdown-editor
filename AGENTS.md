@@ -68,5 +68,5 @@ When adding new version strings elsewhere (landing page, docs), list the file in
 ## Known Limits
 
 - `<u>` is HTML, not Markdown standard. A conscious compromise.
-- Sync scroll ist blockbasiert (Zeilen-Range-Mapping via `Markdown.collectBlocks()`), nicht pixelgenau; im Paper-Modus greift proportionaler Fallback.
+- Sync scroll is block-based (line-range mapping via `Markdown.collectBlocks()`), not pixel-exact; falls back to proportional when block counts diverge (e.g. paper mode).
 - Splitter position and file handle live per browser session (`localStorage`), not per document.

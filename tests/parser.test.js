@@ -351,3 +351,53 @@ test('collectBlocks: list item followed by paragraph splits', () => {
   const md = '- eins\n\nAbsatz danach';
   assert.deepStrictEqual(collectBlocks(md), [[0, 0], [2, 2]]);
 });
+
+// ---------- 1:1-Invariante: parse() Top-Level-Elemente == collectBlocks() ----------
+// Zählt die Top-Level-Elemente des geparsten HTMLs (Tag-Stack-Tracking, ohne DOM)
+// und vergleicht mit der Anzahl der Block-Ranges. Deckt Mapping-Drift auf.
+function countTopLevel(html) {
+  const stack = [];
+  let count = 0;
+  const re = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*"|[^">])*)>/g;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    const tag = m[2].toLowerCase();
+    const selfClose = m[3].endsWith('/');
+    const voidTag = ['br', 'hr', 'img', 'input', 'meta', 'link'].includes(tag);
+    if (m[1] === '/') {
+      for (let i = stack.length - 1; i >= 0; i--) {
+        if (stack[i] === tag) { stack.splice(i, 1); break; }
+      }
+    } else if (voidTag) {
+      if (stack.length === 0) count++; // top-level void element (hr)
+    } else if (!selfClose) {
+      stack.push(tag);
+      if (stack.length === 1) count++;
+    }
+  }
+  return count;
+}
+
+const SYNC_DOCS = {
+  einfach: 'hallo welt',
+  heading_para_hr: '# Titel\n\nText.\n\n---\n\n## Sub',
+  code_fence: '```js\nconst x = 1;\n```',
+  code_fence_eof: '```js\nconst x = 1;',
+  tabelle: '| a | b |\n|---|---|\n| 1 | 2 |',
+  quote_danach_liste: '> zitat\n\n- eins\n- zwei',
+  liste_danach_quote: '- eins\n- zwei\n\n> zitat',
+  verschachtelte_liste: '- aussen\n  - innen\n- weiter',
+  bg_block: '<div style="background-color:#fff">Text</div>',
+  pagebreak: 'Text eins\n\n<div class="page-break"></div>\n\nText zwei',
+  quote_mehrzeilig: '> zeile 1\n> zeile 2\n> zeile 3',
+  gemischt: '# H1\n\nAbsatz mit Text.\n\n```python\nprint(1)\n```\n\n| Sp1 | Sp2 |\n|-----|-----|\n| a | b |\n\n> Zitat hier.\n\n- Punkt 1\n- Punkt 2\n\n---\n\n## H2\n\nNoch Text.',
+};
+
+for (const [name, md] of Object.entries(SYNC_DOCS)) {
+  test(`1:1-Invariante: ${name}`, () => {
+    const html = parse(md);
+    const ranges = collectBlocks(md);
+    assert.strictEqual(countTopLevel(html), ranges.length,
+      `parse() children != collectBlocks() ranges: ${JSON.stringify(ranges)}`);
+  });
+}
