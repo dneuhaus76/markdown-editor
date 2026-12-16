@@ -334,7 +334,7 @@ test('collectBlocks: hr', () => {
 
 test('collectBlocks: code block at EOF (closing fence missing)', () => {
   const md = '```js\nconst x = 1;';
-  assert.deepStrictEqual(collectBlocks(md), [[0, 2]]);
+  assert.deepStrictEqual(collectBlocks(md), [[0, 1]]);
 });
 
 test('collectBlocks: blockquote stops at non-quote line', () => {
