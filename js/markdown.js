@@ -114,6 +114,71 @@ function buildList(lines) {
 
 const MAX_BLOCKQUOTE_DEPTH = 32;
 
+// Block-start patterns. Single source of truth: parseInner() uses them to
+// split blocks, and collectBlocks() reuses them for scroll-sync line mapping.
+// Order matters: heading before hr before blockquote before table before list.
+const BLOCK_START_RE = /^(?:#{1,6}\s|```|\s*<div\s+class="page-break">\s*<\/div>\s*$|\s*<div\s+style="background-color:\s*(?:#[0-9a-fA-F]{3,8}|[a-zA-Z]+)"\s*>[\s\S]*<\/div>\s*$|^>\s?|\s*\|?[\s:|-]+\|[\s:|-]*$|^\s*(?:[-*+]|\d+\.)\s+)/;
+const HR_RE = /^\s*(?:---+|\*\*\*+)\s*$/;
+const TABLE_SEP_RE = /^\s*\|?[\s:|-]+\|[\s:|-]*$/;
+
+// Collect source line ranges of top-level blocks (used by the scroll-sync).
+function collectBlocks(md) {
+  const lines = md.replace(/\r\n?/g, '\n').split('\n');
+  const ranges = [];
+  let i = 0;
+  const n = lines.length;
+  while (i < n) {
+    const line = lines[i];
+    if (/^```/.test(line)) {
+      const open = i;
+      i++;
+      while (i < n && !/^```/.test(lines[i])) i++;
+      ranges.push([open, Math.min(i, n - 1)]); // closing fence, or EOF
+      i++;
+      continue;
+    }
+    if (HR_RE.test(line)) {
+      ranges.push([i, i]);
+      i++;
+      continue;
+    }
+    // Quote/table/list: the parser merges consecutive matching lines into one element,
+    // so the range must cover all of them (1:1 with preview children).
+    if (/^>\s?/.test(line)) {
+      const start = i;
+      while (i < n && /^>\s?/.test(lines[i])) i++;
+      ranges.push([start, i - 1]);
+      continue;
+    }
+    if ((line.includes('|') && i + 1 < n && TABLE_SEP_RE.test(lines[i + 1]) && lines[i + 1].includes('-'))) {
+      const start = i;
+      i += 2; // header + separator
+      while (i < n && lines[i].includes('|') && lines[i].trim() !== '') i++;
+      ranges.push([start, i - 1]);
+      continue;
+    }
+    if (/^\s*(?:[-*+]|\d+\.)\s+/.test(line)) {
+      const start = i;
+      while (i < n && /^\s*(?:[-*+]|\d+\.)\s+/.test(lines[i])) i++;
+      ranges.push([start, i - 1]);
+      continue;
+    }
+    if (/^(#{1,6})\s/.test(line) ||
+        /^\s*<div\s+class="page-break">\s*<\/div>\s*$/.test(line) ||
+        /^\s*<div\s+style="background-color:\s*(?:#[0-9a-fA-F]{3,8}|[a-zA-Z]+)"\s*>[\s\S]*<\/div>\s*$/.test(line)) {
+      ranges.push([i, i]);
+      i++;
+      continue;
+    }
+    if (line.trim() === '') { i++; continue; }
+    const start = i;
+    i++;
+    while (i < n && lines[i].trim() !== '' && !BLOCK_START_RE.test(lines[i])) i++;
+    ranges.push([start, i - 1]);
+  }
+  return ranges;
+}
+
 function parse(md) {
   if (typeof md !== 'string') throw new TypeError('markdown: input must be a string');
   return parseInner(md, 0);
@@ -155,7 +220,7 @@ function parseInner(md, depth) {
     }
 
     // Horizontal rule
-    if (/^\s*(---+|\*\*\*+)\s*$/.test(line)) {
+    if (HR_RE.test(line)) {
       out.push('<hr>');
       i++;
       continue;
@@ -190,7 +255,7 @@ function parseInner(md, depth) {
 
     // Table: header row followed by a separator row
     if (line.includes('|') && i + 1 < lines.length &&
-        /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1]) && lines[i + 1].includes('-')) {
+        TABLE_SEP_RE.test(lines[i + 1]) && lines[i + 1].includes('-')) {
       const header = splitRow(line);
       i += 2;
       const rows = [];
@@ -229,8 +294,7 @@ function parseInner(md, depth) {
     // Paragraph: collect until blank line or next block start
     const buf = [line];
     i++;
-    while (i < lines.length && lines[i].trim() !== '' &&
-           !/^(#{1,6}\s|```|>\s?|\s*[-*+]\s|\s*\d+\.\s|\s*(---+|\*\*\*+)\s*$|<div\s+class="page-break"|<div\s+style="background-color:)/.test(lines[i])) {
+    while (i < lines.length && lines[i].trim() !== '' && !BLOCK_START_RE.test(lines[i])) {
       buf.push(lines[i++]);
     }
     out.push('<p>' + inline(buf.join(' ')) + '</p>');
@@ -240,7 +304,7 @@ function parseInner(md, depth) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { parse, inline, escapeHtml };
+  module.exports = { parse, inline, escapeHtml, collectBlocks };
 } else {
   window.Markdown = { parse, inline };
 }

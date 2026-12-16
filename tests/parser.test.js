@@ -2,7 +2,7 @@
 // Unit tests for the minimal Markdown parser (run: node --test tests/)
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { parse, inline } = require('../js/markdown.js');
+const { parse, inline, collectBlocks } = require('../js/markdown.js');
 
 test('headings h1-h3', () => {
   assert.strictEqual(parse('# Title'), '<h1>Title</h1>');
@@ -288,4 +288,66 @@ test('table cells support inline formatting', () => {
 test('blockquote with nested list', () => {
   const html = parse('> - item1\n> - item2');
   assert.match(html, /<blockquote><ul><li>item1<\/li><li>item2<\/li><\/ul><\/blockquote>/);
+});
+
+// ---------- collectBlocks (Scroll-Sync Line-Mapping) ----------
+
+test('collectBlocks: simple paragraph', () => {
+  const md = 'hallo welt';
+  assert.deepStrictEqual(collectBlocks(md), [[0, 0]]);
+});
+
+test('collectBlocks: heading, paragraph, blank line', () => {
+  const md = '# Titel\n\nText hier.\n\n## Untertitel';
+  assert.deepStrictEqual(collectBlocks(md), [[0, 0], [2, 2], [4, 4]]);
+});
+
+test('collectBlocks: multi-line paragraph stays one block', () => {
+  const md = 'erste zeile\nzweite zeile\ndritte zeile';
+  assert.deepStrictEqual(collectBlocks(md), [[0, 2]]);
+});
+
+test('collectBlocks: fenced code block', () => {
+  const md = '```js\nconst x = 1;\n```';
+  assert.deepStrictEqual(collectBlocks(md), [[0, 2]]);
+});
+
+test('collectBlocks: table header + separator + rows', () => {
+  const md = '| a | b |\n|---|---|\n| 1 | 2 |';
+  assert.deepStrictEqual(collectBlocks(md), [[0, 2]]);
+});
+
+test('collectBlocks: blockquote', () => {
+  const md = '> zitat eins\n> zitat zwei';
+  assert.deepStrictEqual(collectBlocks(md), [[0, 1]]);
+});
+
+test('collectBlocks: list', () => {
+  const md = '- eins\n- zwei';
+  assert.deepStrictEqual(collectBlocks(md), [[0, 1]]);
+});
+
+test('collectBlocks: hr', () => {
+  const md = '---';
+  assert.deepStrictEqual(collectBlocks(md), [[0, 0]]);
+});
+
+test('collectBlocks: code block at EOF (closing fence missing)', () => {
+  const md = '```js\nconst x = 1;';
+  assert.deepStrictEqual(collectBlocks(md), [[0, 2]]);
+});
+
+test('collectBlocks: blockquote stops at non-quote line', () => {
+  const md = '> zitat\n\nneuer absatz';
+  assert.deepStrictEqual(collectBlocks(md), [[0, 0], [2, 2]]);
+});
+
+test('collectBlocks: nested list stays one block', () => {
+  const md = '- aussen\n  - innen';
+  assert.deepStrictEqual(collectBlocks(md), [[0, 1]]);
+});
+
+test('collectBlocks: list item followed by paragraph splits', () => {
+  const md = '- eins\n\nAbsatz danach';
+  assert.deepStrictEqual(collectBlocks(md), [[0, 0], [2, 2]]);
 });

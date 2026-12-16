@@ -60,6 +60,7 @@
         preview.innerHTML = paginate(html, PAPER_HEIGHTS[paperMode]);
       }
       runMermaid();
+      syncScroll('editor'); // keep both panes aligned after the DOM changed
     }
     let renderTimer = null;
     function scheduleRender() {
@@ -121,24 +122,89 @@
       render();
     });
 
-    // ---------- Scroll-sync (proportional, rAF-throttled) ----------
-    function syncScroll(src, dst) {
-      const max = src.scrollHeight - src.clientHeight;
-      if (max <= 0) return;
-      const ratio = src.scrollTop / max;
-      const target = Math.round(ratio * (dst.scrollHeight - dst.clientHeight));
-      if (Math.abs(dst.scrollTop - target) <= 1) return;
-      dst.scrollTop = target;
+    // ---------- Scroll-sync (blockwise, rAF-throttled) ----------
+    // Proportional sync drifts when blocks have different heights (headings,
+    // tables, code, paper sheets). Markdown.collectBlocks() gives the source
+    // line range of each top-level block; the preview children map 1:1 to
+    // those blocks in normal mode. Interpolate inside blocks, clamp at the
+    // edges, fall back to proportional if anything does not line up.
+    let mapDirty = true;   // preview DOM changed -> rebuild on next scroll
+    let syncBlock = null;  // { line, top, bottom } per preview element, ascending
+
+    function buildSyncMap() {
+      mapDirty = false;
+      syncBlock = null;
+      const kids = preview.children;
+      if (!kids.length) return;
+      const ranges = Markdown.collectBlocks(editor.value);
+      if (!ranges.length || ranges.length !== kids.length) return; // derived DOM (paper mode) -> proportional
+      const pTop = preview.getBoundingClientRect().top;
+      const out = [];
+      for (let k = 0; k < kids.length; k++) {
+        const top = kids[k].getBoundingClientRect().top - pTop;
+        out.push({ line: ranges[k][0], top: top, bottom: top + kids[k].offsetHeight });
+      }
+      syncBlock = out;
     }
+
+    function proportionalTarget(src, dstMax) {
+      const srcMax = Math.max(1, src.scrollHeight - src.clientHeight);
+      return Math.round((src.scrollTop / srcMax) * dstMax);
+    }
+
+    function editorScrollTarget() {
+      const dstMax = Math.max(0, preview.scrollHeight - preview.clientHeight);
+      if (!syncBlock) return proportionalTarget(editor, dstMax);
+      const lineCount = Math.max(1, editor.value.split('\n').length);
+      const srcMax = Math.max(1, editor.scrollHeight - editor.clientHeight);
+      const pos = (editor.scrollTop / srcMax) * (lineCount - 1);
+      let i = 0;
+      while (i < syncBlock.length - 1 && syncBlock[i + 1].line <= pos) i++;
+      const cur = syncBlock[i];
+      const next = syncBlock[i + 1];
+      if (!next) return cur.top;
+      // Map the position inside the block to its rendered height. Interpolating
+      // between block anchors alone drifts up to half a block height.
+      const span = Math.max(1, next.line - cur.line);
+      const frac = Math.min(1, Math.max(0, (pos - cur.line) / span));
+      const blockPx = cur.bottom - cur.top;
+      return Math.round(cur.top + Math.min(frac, 1) * blockPx);
+    }
+
+    function previewScrollTarget() {
+      const srcMax = Math.max(1, editor.scrollHeight - editor.clientHeight);
+      if (!syncBlock) return proportionalTarget(preview, srcMax);
+      const lineCount = Math.max(1, editor.value.split('\n').length);
+      const top = preview.scrollTop;
+      let i = 0;
+      while (i < syncBlock.length - 1 && syncBlock[i + 1].top <= top) i++;
+      const cur = syncBlock[i];
+      const next = syncBlock[i + 1];
+      let pos;
+      if (top <= cur.top) pos = cur.line;
+      else if (!next || top >= cur.bottom) pos = next.line;
+      else pos = cur.line + ((top - cur.top) / Math.max(1, next.top - cur.top)) * (next.line - cur.line);
+      return Math.round((pos / Math.max(1, lineCount - 1)) * srcMax);
+    }
+
+    function syncScroll(direction) {
+      const view = document.body.dataset.view;
+      if (view === 'editor') return; // mobile: preview pane hidden
+      if (mapDirty) buildSyncMap();
+      if (view === 'preview') return; // mobile: editor pane hidden
+      const target = direction === 'preview' ? previewScrollTarget() : editorScrollTarget();
+      const dst = direction === 'preview' ? editor : preview;
+      if (Math.abs(dst.scrollTop - target) > 1) dst.scrollTop = target;
+    }
+
     let scrollRaf = null;
-    editor.addEventListener('scroll', () => {
+    function requestSync(direction) {
       if (scrollRaf) return;
-      scrollRaf = requestAnimationFrame(() => { scrollRaf = null; syncScroll(editor, preview); });
-    });
-    preview.addEventListener('scroll', () => {
-      if (scrollRaf) return;
-      scrollRaf = requestAnimationFrame(() => { scrollRaf = null; syncScroll(preview, editor); });
-    });
+      scrollRaf = requestAnimationFrame(() => { scrollRaf = null; syncScroll(direction); });
+    }
+    editor.addEventListener('scroll', () => requestSync('editor'));
+    preview.addEventListener('scroll', () => requestSync('preview'));
+    window.addEventListener('resize', () => { mapDirty = true; requestSync(); });
 
     // Expose to other modules via ctx.
     ctx.render = render;
