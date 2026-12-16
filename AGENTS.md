@@ -69,4 +69,5 @@ When adding new version strings elsewhere (landing page, docs), list the file in
 
 - `<u>` is HTML, not Markdown standard. A conscious compromise.
 - Sync scroll is block-based (line-range mapping via `Markdown.collectBlocks()`), not pixel-exact; falls back to proportional when block counts diverge (e.g. paper mode).
+- The scroll lock (suppressing the echo of a programmatic scroll for one tick) prevents ping-pong between panes, but also freezes a real position error until the next user scroll. Deliberate tradeoff.
 - Splitter position and file handle live per browser session (`localStorage`), not per document.

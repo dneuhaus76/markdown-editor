@@ -144,7 +144,15 @@
       const kids = preview.children;
       if (!kids.length) return;
       const ranges = Markdown.collectBlocks(editor.value);
-      if (!ranges.length || ranges.length !== kids.length) return; // derived DOM (paper mode) -> proportional
+      if (!ranges.length) return; // empty document
+      if (ranges.length !== kids.length) {
+        // Derived DOM (paper sheets) -> proportional fallback is expected there.
+        // In normal mode a mismatch means parser/sync drift: make it visible.
+        if (paperMode === 'normal') {
+          console.warn('Sync: block count mismatch (source=' + ranges.length + ', preview=' + kids.length + ') -> proportional fallback');
+        }
+        return;
+      }
       const pTop = preview.getBoundingClientRect().top;
       const out = [];
       for (let k = 0; k < kids.length; k++) {
