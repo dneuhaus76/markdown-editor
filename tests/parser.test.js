@@ -264,9 +264,10 @@ test('sanitizeUrl: raster data URIs pass', () => {
   assert.ok(inline('![x](data:image/png;base64,iVBOR)').includes('src="data:image/png;base64,iVBOR"'));
 });
 
-test('image alt text is escaped (no attribute injection)', () => {
+test('image alt text is escaped exactly once (no attribute injection, no double escape)', () => {
   const out = inline('![a" onerror="alert(1)](https://x.example/i.png)');
   assert.ok(!out.includes('onerror="'), 'alt must not break out of the attribute');
+  assert.strictEqual(inline('![a&b](x.png)'), '<img src="x.png" alt="a&amp;b">');
 });
 
 test('sanitizeUrl: protocol-relative URLs pass (relative path)', () => {

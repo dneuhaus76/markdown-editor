@@ -102,7 +102,8 @@ function setup(opts = {}) {
   return { ctx, editor, fileInput, btnExport, btnImport, alerts, confirms, insertBlocks, blobs, objectUrls, clickedAnchors };
 }
 
-function tick() { return new Promise(r => setTimeout(r, 5)); }
+// 0 ms is enough: the stubs fire their callbacks with setTimeout(..., 0).
+function tick() { return new Promise(r => setTimeout(r, 0)); }
 
 test('editor-io: oversize image is rejected, nothing inserted', async () => {
   const { editor, alerts, insertBlocks } = setup();

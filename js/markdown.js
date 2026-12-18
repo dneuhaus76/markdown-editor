@@ -35,8 +35,9 @@ function inline(text) {
   // Color spans: <span style="color:#hex">…</span> (display only, no other styles)
   out = out.replace(/&lt;span\s+style=&quot;color:\s*(#[0-9a-fA-F]{3,8}|[a-zA-Z]+)&quot;\s*&gt;([\s\S]*?)&lt;\/span&gt;/g,
     '<span style="color:$1">$2</span>');
-  // alt goes through escapeHtml: raw alt text could close the attribute and inject handlers.
-  out = out.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => '<img src="' + sanitizeUrl(url.trim()) + '" alt="' + escapeHtml(alt) + '">');
+  // alt is already escaped once by escapeHtml(text) above: raw alt text could
+  // close the attribute and inject handlers. Do not escape it a second time.
+  out = out.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => '<img src="' + sanitizeUrl(url.trim()) + '" alt="' + alt + '">');
   out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text, url) => '<a href="' + sanitizeUrl(url.trim()) + '" target="_blank" rel="noopener">' + text + '</a>');
   // Bold-italic first (***…*** / ___…___), then bold (**…** / __…), then italic.
   out = out.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>');
