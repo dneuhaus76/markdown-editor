@@ -2,6 +2,8 @@
 // Unit tests for the minimal Markdown parser (run: node --test tests/)
 const { test } = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 const { parse, inline, collectBlocks } = require('../js/markdown.js');
 
 test('headings h1-h3', () => {
@@ -402,3 +404,21 @@ for (const [name, md] of Object.entries(SYNC_DOCS)) {
       `parse() children != collectBlocks() ranges: ${JSON.stringify(ranges)}`);
   });
 }
+
+// ---------- Browser-Export (window.Markdown) ----------
+// preview.js ruft Markdown.collectBlocks() bei jedem Render auf. Fehlt die
+// Methode im Browser-Export, stirbt der Drag&Drop-Import im catch-Alert.
+test('browser export exposes parse, inline and collectBlocks', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'markdown.js'), 'utf8');
+  // Nachahmung der Browser-Umgebung: kein module-Objekt, nur window.
+  const sandbox = {};
+  // Der Test laeuft als Node-Modul: "module" ist dort definiert. Nur so
+  // erreicht die Sandbox den Browser-Zweig der Export-Bedingung.
+  const fn = new Function('window', 'module', src);
+  fn(sandbox, undefined);
+  assert.strictEqual(typeof sandbox.Markdown, 'object');
+  assert.strictEqual(typeof sandbox.Markdown.parse, 'function');
+  assert.strictEqual(typeof sandbox.Markdown.inline, 'function');
+  assert.strictEqual(typeof sandbox.Markdown.collectBlocks, 'function',
+    'window.Markdown.collectBlocks fehlt: preview.js-Scroll-Sync waerdefehleranfaellig');
+});

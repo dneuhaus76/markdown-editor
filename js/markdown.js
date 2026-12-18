@@ -307,5 +307,7 @@ function parseInner(md, depth) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { parse, inline, escapeHtml, collectBlocks };
 } else {
-  window.Markdown = { parse, inline };
+  // collectBlocks ist Pflicht: preview.js ruft es bei jedem Render auf
+  // (Scroll-Sync-Map). Fehlt es, stirbt der Drag&Drop-Import im catch.
+  window.Markdown = { parse, inline, collectBlocks };
 }
