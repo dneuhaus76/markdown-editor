@@ -9,6 +9,10 @@
     let searchBar = null;
     let searchMatches = [];
     let currentMatchIdx = -1;
+    // Cursor position saved while the bar is open. The editor keeps its
+    // selection even though focus sits in the search input.
+    let savedSelStart = 0, savedSelEnd = 0;
+    let jumpedToMatch = false;
 
     function createSearchBar() {
       if (searchBar) return searchBar;
@@ -16,16 +20,16 @@
       searchBar.className = 'search-bar';
       searchBar.innerHTML = `
         <div class="search-row">
-          <input type="text" class="search-input" placeholder="Suchen..." />
+          <input type="text" class="search-input" placeholder="Search..." />
           <span class="search-count">0/0</span>
-          <button class="search-btn" title="Vorheriger (Shift+Enter)" data-action="prev">\u2191</button>
-          <button class="search-btn" title="Nächster (Enter)" data-action="next">\u2193</button>
-          <button class="search-btn close-btn" title="Schliessen (Esc)" data-action="close">\u00d7</button>
+          <button class="search-btn" title="Previous (Shift+Enter)" data-action="prev">\u2191</button>
+          <button class="search-btn" title="Next (Enter)" data-action="next">\u2193</button>
+          <button class="search-btn close-btn" title="Close (Esc)" data-action="close">\u00d7</button>
         </div>
         <div class="replace-row" style="display: none;">
-          <input type="text" class="replace-input" placeholder="Ersetzen durch..." />
-          <button class="search-btn" title="Ersetzen" data-action="replace">Ersetzen</button>
-          <button class="search-btn" title="Alle ersetzen" data-action="replaceAll">Alle</button>
+          <input type="text" class="replace-input" placeholder="Replace with..." />
+          <button class="search-btn" title="Replace" data-action="replace">Replace</button>
+          <button class="search-btn" title="Replace all" data-action="replaceAll">All</button>
         </div>
       `;
       document.body.appendChild(searchBar);
@@ -39,6 +43,7 @@
         const q = sInput.value;
         searchMatches = [];
         currentMatchIdx = -1;
+        jumpedToMatch = false;
         if (!q) { countEl.textContent = '0/0'; return; }
         const val = editor.value;
         const lval = val.toLowerCase();
@@ -52,7 +57,8 @@
         const curPos = editor.selectionStart;
         const idx = searchMatches.findIndex(m => m.start >= curPos);
         currentMatchIdx = idx !== -1 ? idx : 0;
-        jumpToMatch(currentMatchIdx);
+        // Only update the counter – do NOT jump. Jump happens on Enter.
+        countEl.textContent = (currentMatchIdx + 1) + '/' + searchMatches.length;
       }
 
       function jumpToMatch(idx) {
@@ -61,8 +67,10 @@
         if (idx >= searchMatches.length) idx = 0;
         currentMatchIdx = idx;
         const m = searchMatches[currentMatchIdx];
-        editor.setSelectionRange(m.start, m.end);
+        // Keep editor focused so the selection is visible and it scrolls into view.
         editor.focus();
+        editor.setSelectionRange(m.start, m.end);
+        jumpedToMatch = true;
         countEl.textContent = (currentMatchIdx + 1) + '/' + searchMatches.length;
       }
 
@@ -70,7 +78,13 @@
       sInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          jumpToMatch(e.shiftKey ? currentMatchIdx - 1 : currentMatchIdx + 1);
+          // First Enter: jump to the highlighted match.
+          // Subsequent Enters: navigate forward/backward.
+          if (!jumpedToMatch) {
+            jumpToMatch(currentMatchIdx);
+          } else {
+            jumpToMatch(e.shiftKey ? currentMatchIdx - 1 : currentMatchIdx + 1);
+          }
         } else if (e.key === 'Escape') {
           e.preventDefault();
           closeSearch();
@@ -80,6 +94,21 @@
       rInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); replaceOne(); }
         else if (e.key === 'Escape') { e.preventDefault(); closeSearch(); }
+      });
+
+      // Editor keydown: navigate matches while the search bar is open.
+      editor.addEventListener('keydown', (e) => {
+        if (!searchBar || searchBar.style.display === 'none') return;
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          jumpToMatch(currentMatchIdx + 1);
+        } else if (e.key === 'Enter' && e.shiftKey) {
+          e.preventDefault();
+          jumpToMatch(currentMatchIdx - 1);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          closeSearch();
+        }
       });
 
       searchBar.addEventListener('click', (e) => {
@@ -101,16 +130,23 @@
       const replaceRow = bar.querySelector('.replace-row');
       replaceRow.style.display = showReplace ? 'flex' : 'none';
       bar.style.display = 'block';
+      savedSelStart = editor.selectionStart;
+      savedSelEnd = editor.selectionEnd;
+      jumpedToMatch = false;
       const sInput = bar.querySelector('.search-input');
-      const sel = editor.value.slice(editor.selectionStart, editor.selectionEnd);
+      const sel = editor.value.slice(savedSelStart, savedSelEnd);
       if (sel && !sel.includes('\n')) sInput.value = sel;
       sInput.focus();
       sInput.select();
       sInput.dispatchEvent(new Event('input', { bubbles: true }));
+      // No match yet: keep the original cursor position in the editor.
+      if (!jumpedToMatch) editor.setSelectionRange(savedSelStart, savedSelEnd);
     }
 
     function closeSearch() {
-      if (searchBar) searchBar.style.display = 'none';
+      if (!searchBar) return;
+      searchBar.style.display = 'none';
+      jumpedToMatch = false;
       editor.focus();
     }
 
