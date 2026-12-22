@@ -10,7 +10,7 @@
     function insertImageFile(file) {
       if (!file || !file.type.startsWith('image/')) return;
       if (!file.size || file.size > MDConfig.MAX_IMAGE_BYTES) {
-        alert('Bild zu gross (> ' + (MDConfig.MAX_IMAGE_BYTES / 1024 / 1024) + ' MB): ' + file.name);
+        alert('Image too large (> ' + (MDConfig.MAX_IMAGE_BYTES / 1024 / 1024) + ' MB): ' + file.name);
         return;
       }
       const reader = new FileReader();
@@ -20,7 +20,7 @@
         ctx.pushUndo();
         ctx.insertBlock('![' + alt + '](' + dataUri + ')');
       };
-      reader.onerror = () => alert('Bild konnte nicht gelesen werden: ' + file.name);
+      reader.onerror = () => alert('Could not read image: ' + file.name);
       reader.readAsDataURL(file);
     }
 
@@ -46,7 +46,7 @@
         if (f.size > MDConfig.MAX_IMAGE_BYTES) { oversized.push(f.name); continue; }
         insertImageFile(f);
       }
-      if (oversized.length) alert('Bild(er) zu gross (> ' + (MDConfig.MAX_IMAGE_BYTES / 1024 / 1024) + ' MB): ' + oversized.join(', '));
+      if (oversized.length) alert('Image(s) too large (> ' + (MDConfig.MAX_IMAGE_BYTES / 1024 / 1024) + ' MB): ' + oversized.join(', '));
     });
 
     editor.addEventListener('paste', (e) => {

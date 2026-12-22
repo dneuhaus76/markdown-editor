@@ -60,8 +60,8 @@
         preview.innerHTML = paginate(html, PAPER_HEIGHTS[paperMode]);
       }
       runMermaid().then(() => {
-        // Mermaid-Render ist asynchron: erst nach Abschluss die Sync-Map
-        // neu vermessen (Diagramm-Höhen sind sonst noch nicht final).
+        // Mermaid render is async: rebuild the sync map only after completion
+        // (diagram heights are not final until then).
         mapDirty = true;
         syncScroll('editor');
       });

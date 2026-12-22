@@ -1,73 +1,65 @@
-# AGENTS.md – Markdown Editor
+# AGENTS.md - Markdown Editor
 
-You own this project. Keep code, tests, docs, and git in a consistent state. Occasionally
-give at most two or three improvement ideas per answer. Prioritize them. Add a reason and
-a rough effort. Do not implement them without a request.
+## Role
+
+Act as a senior software architect and developer.
+
+- Understand the whole system before you change it.
+- Keep the code small and simple. Do not touch code that the task does not need.
+- Name trade-offs when they exist. Say when a design is weak.
+- No hidden dependencies. No magic.
 
 ## Project
 
-A small Markdown SPA with live preview, toolbar, and local-first persistence. Vanilla
-JS. No build tools. No dependencies. Runs the same on Linux, Windows (PWA/Tauri), and
-mobile (PWA). Version 0.1.023 (0.x means not production-ready). SSOT: `VERSION` file, kept in sync via `.release-sync`.
+The project is a Markdown single-page app. The editor is on the left and the live preview is on the right. The app uses vanilla JavaScript, has no build step, and has no dependencies. `VERSION` is the single source of truth for the version. `.release-sync` syncs the version string into other files.
 
-## Key Decisions
+## Rules
 
-- **Mini parser** (`js/markdown.js`) with an inline-HTML whitelist (`<u>`, `<br>`), 0 dependencies. Switch to `markdown-it` (~14 kB, same `parse()` API) only for more inline HTML, attributes, footnotes, math, CommonMark edge cases, or plugins. Add `DOMPurify` only for arbitrary HTML.
-- **Local-first:** text lives only in the browser (`localStorage`). File move (import/export, File System Access API with direct save) is the persistent exchange.
-- **No** login, no multi-user, no WYSIWYG. Only split view.
-- **UI language:** German (de_CH).
-- **Platform strategy:** no desktop-specific API. Touch targets ≥ 40 px. Responsive breakpoint 768 px.
+1. Keep the code small. Ask first: Are 10 lines of vanilla JavaScript enough? Add a new dependency only with a reason.
+2. Change the parser: Add cases to `tests/parser.test.js`. `node --test` must stay green.
+3. Bump the version only with `scripts/release.sh`. Do not edit `VERSION` by hand. Add new files that contain the version string to `.release-sync`.
+4. Work on the local `main` branch. Write 1 short commit message per logical change, in German, format `fix: ...`. Ignore snapshots (`*.tar.gz`).
+5. Manual check: Run `python3 -m http.server 8080`. All assets must answer with HTTP 200. After a layout change: test in a mobile emulator.
+6. Character set: de_CH.UTF-8. Write `ss` instead of the eszett character. No CJK characters.
 
-## Structure
+## Files
 
 ```
-index.html       Layout + toolbar (German tooltips)
-css/style.css    Styles, responsive, dark mode (prefers-color-scheme)
-js/config.js     Shared constants (one config point)
-js/markdown.js   Markdown parser (API: Markdown.parse())
+index.html       Layout + toolbar
+css/style.css    Styles, dark mode, 768 px breakpoint
+js/config.js     Constants (1 place)
+js/markdown.js   Parser: Markdown.parse()
 js/editor-io.js  Import, export, file handle
-js/preview.js    Render state to preview DOM
+js/preview.js    Render into the preview DOM
 js/transform.js  Markdown to HTML
 js/search.js     Search + replace
 js/ui.js         Toolbar + UI state
-js/app.js        State, autosave, sync scroll, splitter
-tests/           Parser and behavior unit tests (node --test)
-README.md        User docs
+js/app.js        State, autosave, scroll sync, splitter
+tests/           Tests (node --test)
+README.md        User documentation
 ```
 
-## Working Rules
+## Parser Choice
 
-1. Keep it small. Before a new dependency or feature, check if 10 lines of vanilla JS are enough.
-2. Ship tests. Parser changes add cases to `tests/parser.test.js`. Keep `node --test` green.
-3. Keep version strings in sync: `VERSION` is the SSOT; every file with an embedded version must be listed in `.release-sync`. Never bump a version by hand. Pages serve static files from `main`/root (no Jekyll build, no workflow needed).
-4. Git is a local repo on `main`. Use short German commits per logical change (`vX.Y: …` or `fix: …`). Ignore snapshots (`*.tar.gz`).
-5. Manual check: `python3 -m http.server` → HTTP 200 on all assets. Use mobile emulation (DevTools) after layout or touch changes.
-6. Character set: de_CH.UTF-8. No `ß`. No CJK characters in German or English text.
+Keep the mini parser. Switch to `markdown-it` (~14 kB) only for: inline HTML, footnotes, math, CommonMark cases, plugins. Use `DOMPurify` only for arbitrary HTML.
 
-## Start & Tests
+## Release
 
-```bash
-cd markdown-editor
-python3 -m http.server 8080   # Browser: http://localhost:8080
-node --test                   # Parser and behavior tests
-
-# Docker (nginx/alpine, ~22 MB)
-docker compose up -d
-```
-
-## Release Workflow
-
-Bump only via `scripts/release.sh` — never edit VERSION by hand:
-
-1. Script bumps `VERSION`, syncs the `__VERSION__` placeholder in `index.html` (help modal), batch-replaces the old version string in every file listed in `.release-sync` (README badge), commits and pushes.
-2. CI triggers on the `VERSION` change only (`docker-publish.yml`): Docker multi-arch build, APK, GitHub Release. A bump gate rejects non-increasing versions.
-3. Tests run separately on every push/PR (`ci.yml`, `node --test`).
-
-When adding new version strings elsewhere (landing page, docs), list the file in `.release-sync` so it stays in sync. The script warns and skips files that do not contain the old version string.
+1. `scripts/release.sh` bumps `VERSION`. It syncs `__VERSION__` into `index.html`. It replaces the old version number in the files that `.release-sync` lists. Then it commits and pushes.
+2. CI reacts only to changes in `VERSION`: Docker image, Android APK, GitHub Release.
+3. Tests run on every push and pull request (`ci.yml`).
 
 ## Known Limits
 
-- `<u>` is HTML, not Markdown standard. A conscious compromise.
-- Sync scroll is block-based (line-range mapping via `Markdown.collectBlocks()`), not pixel-exact; falls back to proportional when block counts diverge (e.g. paper mode).
-- The scroll lock (suppressing the echo of a programmatic scroll for one tick) prevents ping-pong between panes, but also freezes a real position error until the next user scroll. Deliberate tradeoff.
-- Splitter position and file handle live per browser session (`localStorage`), not per document.
+- `<u>` is HTML, not a Markdown standard. This is a deliberate decision.
+- Scroll sync works per block, not per pixel. If the block counts differ, it falls back to proportional sync.
+- Scroll lock prevents ping-pong. It can also hold real position errors until the next scroll. This is deliberate.
+- Splitter position and file handle apply per browser session, not per document.
+
+## Start and Tests
+
+```bash
+python3 -m http.server 8080   # http://localhost:8080
+node --test                   # Tests
+docker compose up -d          # nginx/alpine, ~22 MB
+```
