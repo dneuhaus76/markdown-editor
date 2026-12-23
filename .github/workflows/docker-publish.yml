@@ -212,11 +212,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: .
       - name: Deploy to GitHub Pages
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   # Der dedizierte Benachrichtigungs-Job
   notify:
@@ -233,23 +233,23 @@ jobs:
           PAGES_RESULT: ${{ needs.pages.result }}
         run: |
           case "${RESULT}" in
-            success) ICON_D="[OK]" ;;
-            failure) ICON_D="[X] " ;;
-            cancelled) ICON_D="[!]" ;;
-            *) ICON_D="[?]" ;;
+            success) ICON_D="✅" ;;
+            failure) ICON_D="❌" ;;
+            cancelled) ICON_D="⏹️" ;;
+            *) ICON_D="❓" ;;
           esac
           case "${ANDROID_RESULT}" in
-            success) ICON_A="[OK]" ;;
-            failure) ICON_A="[X] " ;;
-            skipped|*) ICON_A="[-]" ;;
+            success) ICON_A="✅" ;;
+            failure) ICON_A="❌" ;;
+            skipped|*) ICON_A="⏭️" ;;
           esac
           case "${PAGES_RESULT}" in
-            success) ICON_P="[OK]" ;;
-            failure) ICON_P="[X] " ;;
-            skipped|*) ICON_P="[-]" ;;
+            success) ICON_P="✅" ;;
+            failure) ICON_P="❌" ;;
+            skipped|*) ICON_P="⏭️" ;;
           esac
 
           curl -s -f --retry 3 --retry-delay 2 --retry-all-errors \
             -X POST "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${TG_CHAT_ID}" \
-            --data-urlencode "text=[$ICON_D/$ICON_A/$ICON_P] markdown-editor: Docker=$RESULT Android=$ANDROID_RESULT Pages=$PAGES_RESULT (user: $GITHUB_ACTOR)" || true
+            --data-urlencode "text=${ICON_D}${ICON_A}${ICON_P} markdown-editor: Docker=$RESULT Android=$ANDROID_RESULT Pages=$PAGES_RESULT (user: $GITHUB_ACTOR)" || true
