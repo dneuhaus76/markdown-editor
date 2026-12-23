@@ -199,9 +199,28 @@ jobs:
           files: android/MarkdownEditor-v*.apk
           generate_release_notes: true
 
+  # Pages deploy: only runs when this workflow runs (VERSION push or manual dispatch)
+  pages:
+    needs: [build]
+    if: success()
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v7
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4
+
   # Der dedizierte Benachrichtigungs-Job
   notify:
-    needs: [build, android]
+    needs: [build, android, pages]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -211,6 +230,7 @@ jobs:
           TG_CHAT_ID: ${{ vars.TG_CHAT_ID }}
           RESULT: ${{ needs.build.result }}
           ANDROID_RESULT: ${{ needs.android.result }}
+          PAGES_RESULT: ${{ needs.pages.result }}
         run: |
           case "${RESULT}" in
             success) ICON_D="[OK]" ;;
@@ -223,8 +243,13 @@ jobs:
             failure) ICON_A="[X] " ;;
             skipped|*) ICON_A="[-]" ;;
           esac
+          case "${PAGES_RESULT}" in
+            success) ICON_P="[OK]" ;;
+            failure) ICON_P="[X] " ;;
+            skipped|*) ICON_P="[-]" ;;
+          esac
 
           curl -s -f --retry 3 --retry-delay 2 --retry-all-errors \
             -X POST "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${TG_CHAT_ID}" \
-            --data-urlencode "text=[$ICON_D/$ICON_A] markdown-editor: Docker=$RESULT Android=$ANDROID_RESULT (user: $GITHUB_ACTOR)" || true
+            --data-urlencode "text=[$ICON_D/$ICON_A/$ICON_P] markdown-editor: Docker=$RESULT Android=$ANDROID_RESULT Pages=$PAGES_RESULT (user: $GITHUB_ACTOR)" || true
