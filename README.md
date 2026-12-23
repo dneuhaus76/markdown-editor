@@ -3,7 +3,7 @@
 [![Live Demo](https://img.shields.io/badge/demo-live-brightgreen)](https://dneuhaus76.github.io/markdown-editor/)
 [![Docker Hub](https://img.shields.io/badge/docker-dneuhaus76%2Fmarkdown--editor-blue)](https://hub.docker.com/r/dneuhaus76/markdown-editor)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.1.025-blue)](VERSION)
+[![Version](https://img.shields.io/badge/version-0.1.026-blue)](VERSION)
 
 A small, fast Markdown editor with split live preview, A4 printing, and local-first persistence. No framework, build step, or runtime dependencies.
 
